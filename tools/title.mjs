@@ -1,0 +1,18 @@
+/** Zrzuty ekranu tytułowego: node tools/title.mjs <wynik.png> [--size 1440x860] [--t 4] [--n 1] [--every 1.2] [--mouse 0.5,0.4] [--bare] [--calm]. --n: ile klatek obok siebie, --bare: bez interfejsu. */
+import { build } from 'esbuild';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const raw = process.argv.slice(2), opt = (k, d) => { const i = raw.indexOf(`--${k}`); return i < 0 ? d : raw.splice(i, 2)[1]; }, flag = k => { const i = raw.indexOf(`--${k}`); return i >= 0 && !!raw.splice(i, 1); };
+const size = opt('size', '1440x860').split('x').map(Number), t = +opt('t', 4), n = +opt('n', 1), every = +opt('every', 1.2), mouse = opt('mouse', '0.7,0.5').split(',').map(Number), bare = flag('bare'), calm = flag('calm'), out = raw[0], root = join(import.meta.dirname, '..'), { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
+const res = await build({ entryPoints: [join(root, 'src/main.ts')], bundle: true, write: false, outdir: 'x', format: 'iife', target: 'es2022', loader: { '.bin': 'binary', '.woff2': 'dataurl' }, logLevel: 'error' }), pick = e => res.outputFiles.find(f => f.path.endsWith(e))?.text ?? '';
+const dir = await mkdtemp(join(tmpdir(), 'licho-')), page = join(dir, 'i.html'); await writeFile(page, (await readFile(join(root, 'src/index.html'), 'utf8')).replace('/*STYLE*/', () => pick('.css')).replace('/*SCRIPT*/', () => pick('.js').replaceAll('</script', '<\\/script')));
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const p = await b.newPage({ viewport: { width: size[0], height: size[1] }, reducedMotion: calm ? 'reduce' : 'no-preference' }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 900)); });
+  await p.goto(pathToFileURL(page).href, { timeout: 60000 }); if (bare) await p.addStyleTag({ content: '#ui, #over { opacity: 0 !important }' }); await p.mouse.move(size[0] * mouse[0], size[1] * mouse[1]); await p.waitForTimeout(t * 1000); const shots = []; for (let i = 0; i < n; i++) { if (i) await p.waitForTimeout(every * 1000); shots.push(await p.screenshot({ timeout: 60000 })); }
+  const ms = await p.evaluate(() => new Promise(r => { let k = 0, a = performance.now(); const f = () => { if (++k === 30) r(((performance.now() - a) / 30).toFixed(1)); else requestAnimationFrame(f); }; requestAnimationFrame(f); })), info = await p.evaluate(() => { const w = window.__licho.world, i = w.r.info; i.autoReset = false; i.reset(); w.post.render(w.scene, w.cam.cam, null); const s = `${i.render.calls} wywołań, ${(i.render.triangles / 1000) | 0} tys. trójkątów (z cieniami)`; i.autoReset = true; return s; });
+  if (n === 1) await writeFile(out, shots[0]); else { const c = size[0] > size[1] ? Math.min(2, n) : Math.min(4, n), k = Math.min(1, 2000 / (c * size[0])), g = await b.newPage({ viewport: { width: Math.round(c * size[0] * k), height: Math.round(Math.ceil(n / c) * size[1] * k) } }); await g.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${c},1fr);background:#000">${shots.map(s => `<img style="width:100%;display:block" src="data:image/png;base64,${s.toString('base64')}">`).join('')}`); await g.screenshot({ path: out }); }
+  console.log(`zapisano ${out}, klatka ${ms} ms, ${info}`, errs.length ? '\nBŁĘDY:\n' + [...new Set(errs)].slice(0, 5).join('\n') : 'bez błędów');
+} finally { await b.close(); await rm(dir, { recursive: true, force: true }); }

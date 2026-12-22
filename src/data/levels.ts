@@ -72,7 +72,7 @@ export const LEVELS: LevelDef[] = [
       { id: 'hania', name: 'Hania', bio: 'Uczy się do sesji. Panika to jej stan domyślny.', nerve: 0, traits: ['panikarz'], phobias: ['halas', 'ciemnosc'], start: 'studencka', haunts: ['studencka', 'pokojs', 'lazienka1', 'pustostan'], look: { skin: '#eebf97', hair: '#231a35', hairStyle: 'dlugie', top: '#f2a93b', bottom: '#3f73c9', extra: 'sluchawki' } },
       { id: 'agent', name: 'Agent Sylwek', bio: 'Pokazuje pustostan klientom. Klientów nie ma, ale on ćwiczy.', nerve: 0.15, traits: ['dusza'], phobias: ['woda'], start: 'pustostan', haunts: ['pustostan', 'sypialnia', 'salon', 'strych2'], look: { skin: '#f0c39b', hair: '#1f1a2b', hairStyle: 'krotkie', top: '#2a3a7a', bottom: '#2a3a7a', extra: 'krawat' } },
     ],
-    seal: { room: 'strych', x: 165, demon: 'zmora', need: 80, hint: 'Na strychu, w Suszarni, wisi poświęcona zasuszona ryba. Trzyma pod sobą Zmorę. Ktoś musi się tam porządnie przestraszyć.' },
+    seal: { room: 'strych', x: 220, demon: 'zmora', need: 80, hint: 'Na strychu, w Suszarni, wisi poświęcona zasuszona ryba. Trzyma pod sobą Zmorę. Ktoś musi się tam porządnie przestraszyć.' },
     slots: 3, night: 560, parHour: 5, startDread: 45, grit: 1.05,
   },
   {
@@ -114,7 +114,7 @@ export const LEVELS: LevelDef[] = [
       { id: 'kuzyn', name: 'Kuzyn Alan', bio: 'Ma dziewiętnaście lat i zna się na kryptowalutach.', nerve: 0.05, traits: ['sceptyk'], phobias: ['dotyk'], start: 'apartament', haunts: ['apartament', 'hol', 'sala'], look: { skin: '#f6d3b5', hair: '#e0b04a', hairStyle: 'krotkie', top: '#98a5d6', bottom: '#3b4272', build: 'chudy' } },
       { id: 'fotograf', name: 'Fotografka Ewa', bio: 'Na trzech zdjęciach ma kogoś, kogo nie było na liście gości.', nerve: 0.1, traits: ['ciekawski'], phobias: ['ciemnosc', 'lustra'], start: 'hol', haunts: ['hol', 'sala', 'garderoba', 'toaleta'], look: { skin: '#eebf97', hair: '#c4234b', hairStyle: 'bob', top: '#2b2f55', bottom: '#4a4f80', extra: 'aparat' } },
     ],
-    seal: { room: 'garderoba', x: 152, demon: 'mamuna', need: 95, hint: 'W Pokoju młodej ktoś przypiął czerwoną wstążkę „od uroku”. Wstążka działa. Trzyma w ścianie Mamunę.' },
+    seal: { room: 'garderoba', x: 205, demon: 'mamuna', need: 95, hint: 'W Pokoju młodej ktoś przypiął czerwoną wstążkę „od uroku”. Wstążka działa. Trzyma w ścianie Mamunę.' },
     reward: 'skarbnik', slots: 3, night: 620, parHour: 5, startDread: 50, grit: 0.8,
   },
   {
@@ -241,7 +241,7 @@ export const LEVELS: LevelDef[] = [
       { id: 'asystent', name: 'Asystent Ksawery', bio: 'Nosi prezesowi kawę. Zapamiętuje, ile słodzi.', nerve: 0, traits: ['panikarz'], phobias: ['ciemnosc', 'halas'], start: 'gabinet', haunts: ['gabinet', 'socjalny', 'konferencja', 'relaks'], look: { skin: '#f6d3b5', hair: '#a85b2a', hairStyle: 'krotkie', top: '#98a5d6', bottom: '#3b4272', build: 'chudy', extra: 'okulary' } },
       { id: 'grafik', name: 'Graficzka Zosia', bio: 'Dorysowała na wizualizacji drzewa, których już nie ma.', nerve: 0.05, traits: [], phobias: ['zwierzeta', 'lustra'], start: 'open', haunts: ['open', 'relaks', 'sprzedaz'], look: { skin: '#f0cdb0', hair: '#3a6fd0', hairStyle: 'bob', top: '#c4234b', bottom: '#2a2f52', extra: 'sluchawki' } },
     ],
-    seal: { room: 'konferencja', x: 285, demon: 'bebok', need: 120, hint: 'W Sali konferencyjnej wisi akt własności kurhanu. Bez niego prezes nie ma tu nic. Akt pęka od strachu.' },
+    seal: { room: 'konferencja', x: 240, demon: 'bebok', need: 120, hint: 'W Sali konferencyjnej wisi akt własności kurhanu. Bez niego prezes nie ma tu nic. Akt pęka od strachu.' },
     slots: 5, night: 660, parHour: 5, startDread: 60, grit: 0.66,
   },
 ];

@@ -1,0 +1,22 @@
+import { loadModel, type Model } from '../model.ts';
+import type { Fryz, GlowaId, Sylwetka } from './obsada.ts';
+import gZwykly from '../../models/lud-g-zwykly.bin'; import gKanciasty from '../../models/lud-g-kanciasty.bin'; import gKluska from '../../models/lud-g-kluska.bin'; import gDziad from '../../models/lud-g-dziad.bin'; import gPatyk from '../../models/lud-g-patyk.bin'; import gPanna from '../../models/lud-g-panna.bin'; import gDama from '../../models/lud-g-dama.bin'; import gMatrona from '../../models/lud-g-matrona.bin'; import gBabcia from '../../models/lud-g-babcia.bin';
+import uM from '../../models/lud-u-m.bin'; import uK from '../../models/lud-u-k.bin'; import uG from '../../models/lud-u-g.bin'; import uGk from '../../models/lud-u-gk.bin'; import uC from '../../models/lud-u-c.bin';
+import dMeska from '../../models/lud-d-meska.bin'; import dDamska from '../../models/lud-d-damska.bin'; import bPolbuty from '../../models/lud-b-polbuty.bin'; import bTrampki from '../../models/lud-b-trampki.bin'; import bCzolenka from '../../models/lud-b-czolenka.bin'; import bRobocze from '../../models/lud-b-robocze.bin';
+import wKrotkie from '../../models/lud-w-krotkie.bin'; import wPrzedzialek from '../../models/lud-w-przedzialek.bin'; import wRozczochrane from '../../models/lud-w-rozczochrane.bin'; import wJez from '../../models/lud-w-jez.bin'; import wBob from '../../models/lud-w-bob.bin'; import wBobik from '../../models/lud-w-bobik.bin'; import wKok from '../../models/lud-w-kok.bin'; import wWianek from '../../models/lud-w-wianek.bin'; import wDlugie from '../../models/lud-w-dlugie.bin'; import wAfro from '../../models/lud-w-afro.bin'; import wSzopa from '../../models/lud-w-szopa.bin'; import wKucyk from '../../models/lud-w-kucyk.bin'; import wKitka from '../../models/lud-w-kitka.bin'; import wIrokez from '../../models/lud-w-irokez.bin'; import wKaszkiet from '../../models/lud-w-kaszkiet.bin'; import wDaszek from '../../models/lud-w-daszek.bin'; import wKucharska from '../../models/lud-w-kucharska.bin'; import wKapelusz from '../../models/lud-w-kapelusz.bin'; import wRondo from '../../models/lud-w-rondo.bin'; import wChusta from '../../models/lud-w-chusta.bin'; import wWelonik from '../../models/lud-w-welonik.bin'; import wWelon from '../../models/lud-w-welon.bin';
+import wBroda from '../../models/lud-w-broda.bin'; import wBrodka from '../../models/lud-w-brodka.bin'; import wWasy from '../../models/lud-w-wasy.bin'; import wWasik from '../../models/lud-w-wasik.bin'; import wBrwi0 from '../../models/lud-w-brwi-cienkie.bin'; import wBrwi1 from '../../models/lud-w-brwi-zwykle.bin'; import wBrwi2 from '../../models/lud-w-brwi-krzaki.bin';
+
+export type Dodatek = 'broda' | 'brodka' | 'wasy' | 'wasik' | 'brwi0' | 'brwi1' | 'brwi2';
+const PLIKI = {
+  glowy: { zwykly: gZwykly, kanciasty: gKanciasty, kluska: gKluska, dziad: gDziad, patyk: gPatyk, panna: gPanna, dama: gDama, matrona: gMatrona, babcia: gBabcia } satisfies Record<GlowaId, Uint8Array>,
+  ubrania: { m: uM, k: uK, g: uG, gk: uGk, c: uC } satisfies Record<Sylwetka, Uint8Array>,
+  dlonie: { meska: dMeska, damska: dDamska }, buty: { polbuty: bPolbuty, trampki: bTrampki, czolenka: bCzolenka, robocze: bRobocze },
+  wlosy: { krotkie: wKrotkie, przedzialek: wPrzedzialek, rozczochrane: wRozczochrane, jez: wJez, bob: wBob, bobik: wBobik, kok: wKok, wianek: wWianek, dlugie: wDlugie, afro: wAfro, szopa: wSzopa, kucyk: wKucyk, kitka: wKitka, irokez: wIrokez, kaszkiet: wKaszkiet, daszek: wDaszek, kucharska: wKucharska, kapelusz: wKapelusz, rondo: wRondo, chusta: wChusta, welonik: wWelonik, welon: wWelon } satisfies Record<Fryz, Uint8Array>,
+  dodatki: { broda: wBroda, brodka: wBrodka, wasy: wWasy, wasik: wWasik, brwi0: wBrwi0, brwi1: wBrwi1, brwi2: wBrwi2 } satisfies Record<Dodatek, Uint8Array>,
+};
+export type Modele = { [G in keyof typeof PLIKI]: { [K in keyof (typeof PLIKI)[G]]: Model } };
+let gotowe: Modele | null = null, czeka: Promise<Modele> | null = null;
+export const modele = () => { if (!gotowe) throw new Error('Najpierw loadPeople()'); return gotowe; };
+export function wczytaj(): Promise<Modele> {
+  return (czeka ??= (async () => { const o: Record<string, Record<string, Model>> = {}; await Promise.all(Object.entries(PLIKI).flatMap(([g, zb]) => { o[g] = {}; return Object.entries(zb).map(async ([k, z]) => { o[g][k] = await loadModel(z as Uint8Array); }); })); return (gotowe = o as unknown as Modele); })());
+}

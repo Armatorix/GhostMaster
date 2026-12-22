@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 const serve = process.argv.includes('--serve');
 const options = {
   entryPoints: ['src/main.ts'], bundle: true, write: false, outdir: 'dist', format: 'iife', target: 'es2022',
-  minify: !serve, sourcemap: false, charset: 'utf8', loader: { '.woff2': 'dataurl' }, logLevel: 'warning',
+  minify: !serve, sourcemap: false, charset: 'utf8', loader: { '.woff2': 'dataurl', '.bin': 'binary' }, logLevel: 'warning',
 };
 
 /** Składa grę w jeden plik HTML, który działa też po dwukrotnym kliknięciu. */
@@ -14,13 +14,13 @@ async function pack(result) {
   const html = (await readFile('src/index.html', 'utf8'))
     .replace('/*STYLE*/', () => pick('.css'))
     .replace('/*SCRIPT*/', () => pick('.js').replaceAll('</script', '<\\/script'));
-  await mkdir('dist', { recursive: true });
-  await writeFile('dist/index.html', html);
   return html;
 }
 
 if (!serve) {
   const html = await pack(await build(options));
+  await mkdir('dist', { recursive: true });
+  await writeFile('dist/index.html', html);
   console.log(`dist/index.html: ${(html.length / 1024).toFixed(0)} KB`);
 } else {
   const ctx = await context(options), port = Number(process.env.PORT ?? 5173);
