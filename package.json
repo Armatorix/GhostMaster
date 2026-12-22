@@ -1,0 +1,19 @@
+{
+  "name": "licho-nie-spi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Przeglądarkowa strategia o nawiedzaniu: demony z polskich podań wypłaszają ludzi z domów.",
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs --serve",
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "balance": "node test/balance.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
