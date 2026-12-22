@@ -5,7 +5,7 @@ export type Kosci = Model['bones'];
 export type V = [number, number, number];
 /** Gniazda barw: 1 skóra, 2 włosy, 3 góra, 4 dół, 5 dodatek, 6 buty, 7 usta, 8 koszula i bielizna, 9 drugi kolor. 0 = kolor stały. */
 export type Farby = Record<number, Color>;
-export interface Bryla { /** Gniazdo barwy albo kolor stały. */ slot?: number; col?: string; gloss?: number; ao?: number; glow?: number; flap?: number; at?: V; rot?: V; scale?: V }
+export interface Bryla { /** Gniazdo barwy albo kolor stały. */ slot?: number; col?: string; gloss?: number; ao?: number; glow?: number; flap?: number; /** Odblask 0..1: oddaje światło lampy prosto do patrzącego. */ odbl?: number; at?: V; rot?: V; scale?: V }
 interface Kawalek { pos: Float32Array; nor: Float32Array; col: Float32Array; pat: Float32Array; slot: Uint8Array; aux: Uint8Array; flap: Uint8Array; bi: Uint8Array; bw: Uint8Array; idx: ArrayLike<number>; nv: number }
 /** Liniowa jasność barwy „bez zmian” z rzeźbiarni (#c8c8c8). */
 const NEUTR = (200 / 255) ** 2.2, V0 = new Vector3(), N0 = new Vector3(), M0 = new Matrix4(), DEG = Math.PI / 180;
@@ -40,8 +40,14 @@ export class Skladacz {
   bryla(geo: BufferGeometry, bone: string, o: Bryla = {}) {
     const b = this.kosc(bone).at, r = o.rot ?? [0, 0, 0]; M0.identity(); if (o.rot) { const x = new Matrix4().makeRotationX(r[0] * DEG), y = new Matrix4().makeRotationY(r[1] * DEG), z = new Matrix4().makeRotationZ(r[2] * DEG); M0.copy(z).multiply(y).multiply(x); } if (o.scale) M0.multiply(new Matrix4().makeScale(...o.scale)); const at = o.at ?? [0, 0, 0]; M0.setPosition(b[0] + at[0], b[1] + at[1], b[2] + at[2]); const nm = M0.clone().invert().transpose();
     const p = geo.attributes.position as BufferAttribute, q = geo.attributes.normal as BufferAttribute, nv = p.count, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), slot = new Uint8Array(nv).fill(o.slot ?? 0), aux = new Uint8Array(nv * 4), bi = new Uint8Array(nv * 4), bw = new Uint8Array(nv * 4), i0 = this.nr(bone), c = new Color(o.col ?? '#ffffff'); if (o.slot && this.farby[o.slot]) c.multiply(this.farby[o.slot]);
-    for (let i = 0; i < nv; i++) { V0.fromBufferAttribute(p, i).applyMatrix4(M0).toArray(pos, i * 3); N0.fromBufferAttribute(q, i).transformDirection(nm).toArray(nor, i * 3); c.toArray(col, i * 3); aux[i * 4] = (o.ao ?? 0.9) * 255; aux[i * 4 + 1] = (o.glow ?? 0) * 255; aux[i * 4 + 2] = (o.gloss ?? 0.3) * 255; bi[i * 4] = i0; bw[i * 4] = 255; }
+    for (let i = 0; i < nv; i++) { V0.fromBufferAttribute(p, i).applyMatrix4(M0).toArray(pos, i * 3); N0.fromBufferAttribute(q, i).transformDirection(nm).toArray(nor, i * 3); c.toArray(col, i * 3); aux[i * 4] = (o.ao ?? 0.9) * 255; aux[i * 4 + 1] = (o.glow ?? 0) * 255; aux[i * 4 + 2] = (o.gloss ?? 0.3) * 255; aux[i * 4 + 3] = (o.odbl ?? 0) * 255; bi[i * 4] = i0; bw[i * 4] = 255; }
     const idx = geo.index ? geo.index.array : Uint32Array.from({ length: nv }, (_, i) => i); this.list.push({ pos, nor, col, pat: pos, slot, aux, flap: new Uint8Array(nv).fill((o.flap ?? 0) * 255), bi, bw, idx, nv }); geo.dispose(); return this;
+  }
+  /** Gotowa siatka w układzie ciała z własnymi wagami kości (taśmy, guziki, frędzle przyszyte do tkaniny). barwy: kolor stały na wierzchołek. */
+  zWagami(geo: BufferGeometry, bi0: ArrayLike<number>, bw0: ArrayLike<number>, bones: Kosci, o: Bryla = {}, barwy?: (string | undefined)[]) {
+    const nv = geo.attributes.position.count, pos = Float32Array.from(geo.attributes.position.array), nor = Float32Array.from(geo.attributes.normal.array), col = new Float32Array(nv * 3), slot = new Uint8Array(nv).fill(o.slot ?? 0), aux = new Uint8Array(nv * 4), map = bones.map(b => this.nr(b.name)), bi = Uint8Array.from(bi0, x => map[x] ?? 0), bw = Uint8Array.from(bw0, x => Math.round(x)), c = new Color(), f = o.slot ? this.farby[o.slot] : undefined, flap = new Uint8Array(nv), p = geo.attributes.position; let y0 = 1e9, y1 = -1e9; if (o.flap) for (let i = 0; i < nv; i++) { y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); }
+    c.set(o.col ?? '#ffffff'); if (f) c.multiply(f); for (let i = 0; i < nv; i++) { if (barwy) { c.set(barwy[i] ?? '#ffffff'); if (f) c.multiply(f); } c.toArray(col, i * 3); aux[i * 4] = (o.ao ?? 0.9) * 255; aux[i * 4 + 1] = (o.glow ?? 0) * 255; aux[i * 4 + 2] = (o.gloss ?? 0.3) * 255; aux[i * 4 + 3] = (o.odbl ?? 0) * 255; if (o.flap) flap[i] = o.flap * 255 * ((y1 - p.getY(i)) / Math.max(1e-5, y1 - y0)); }
+    const idx = geo.index ? geo.index.array : Uint32Array.from({ length: nv }, (_, i) => i); this.list.push({ pos, nor, col, pat: pos, slot, aux, flap, bi, bw, idx, nv }); geo.dispose(); return this;
   }
   /** Jedna siatka: atrybuty jak w rzeźbiarni oraz `pat` (rozłożona tkanina) i `maska` (góra, dół, skóra, włosy). */
   scal(): BufferGeometry {

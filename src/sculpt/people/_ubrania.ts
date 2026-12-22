@@ -3,29 +3,29 @@ import { N, n } from './_glowy.ts';
 import { SYL, kosciCiala, lokiec, nadgarstek, type Sylwetka } from './_sylwetki.ts';
 import type { Lud } from './_wypal.ts';
 
-type F = Sylwetka;
+export type F = Sylwetka;
 /** Pasek: 1 między a i b, miękkie brzegi e. */
-const pas = (v: number, a: number, b: number, e = 0.004) => smooth(a - e, a + e, v) * smooth(b + e, b - e, v);
-const gauss = (d: number, r: number) => Math.exp(-(d / r) * (d / r));
-const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+export const pas = (v: number, a: number, b: number, e = 0.004) => smooth(a - e, a + e, v) * smooth(b + e, b - e, v);
+export const gauss = (d: number, r: number) => Math.exp(-(d / r) * (d / r));
+export const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** Położenie punktu na ręce: s 0..1 ramię, 1..2 przedramię; r odległość od osi. */
-function reka(f: F) { const A = f.bark, B = lokiec(f), C = nadgarstek(f), seg = (p: V3, a: V3, b: V3) => { const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2), k = clamp(t); return { t, r: Math.hypot(p[0] - a[0] - d[0] * k, p[1] - a[1] - d[1] * k, p[2] - a[2] - d[2] * k) }; }; return (p: V3) => { const q: V3 = [Math.abs(p[0]), p[1], p[2]], u = seg(q, A, B), v = seg(q, B, C); return u.r < v.r ? { s: clamp(u.t, -0.4, 1), r: u.r } : { s: 1 + clamp(v.t, 0, 1.3), r: v.r }; }; }
+export function reka(f: F) { const A = f.bark, B = lokiec(f), C = nadgarstek(f), seg = (p: V3, a: V3, b: V3) => { const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2), k = clamp(t); return { t, r: Math.hypot(p[0] - a[0] - d[0] * k, p[1] - a[1] - d[1] * k, p[2] - a[2] - d[2] * k) }; }; return (p: V3) => { const q: V3 = [Math.abs(p[0]), p[1], p[2]], u = seg(q, A, B), v = seg(q, B, C); return u.r < v.r ? { s: clamp(u.t, -0.4, 1), r: u.r } : { s: 1 + clamp(v.t, 0, 1.3), r: v.r }; }; }
 
 /** Tułów z sylwetki, pogrubiony o g. */
-function tulow(c: Clay, f: F, g = 0, m: Mix = {}) {
+export function tulow(c: Clay, f: F, g = 0, m: Mix = {}) {
   const K = f.klatka, T = f.talia, B = f.biodra;
   c.egg([0, f.kr2 + 0.075, -0.008], [K[0] + g, K[1], K[2] + g], { ...m, bone: 'kreg2' }).egg([0, f.kr1 + 0.03, -0.002], [T[0] + g, T[1], T[2] + g], { ...m, bone: 'kreg1', k: 0.09 }).egg([0, f.mied - 0.01, -0.006], [B[0] + g, B[1], B[2] + g], { ...m, bone: 'miednica', k: 0.09 });
   c.both((s, x) => { const n = s > 0 ? 'L' : 'P'; c.limb(x([0.045, f.bark[1] + 0.022, f.bark[2]]), x([f.bark[0] - 0.008, f.bark[1] - 0.006, f.bark[2]]), 0.05 + g * 0.6, f.rekaR * 1.12 + g * 0.6, { ...m, bone: ['kreg2', `bark${n}`], k: 0.06 }); if (f.biust) c.egg(x([f.klatka[0] * 0.47, f.kr2 + 0.055, f.klatka[2] * 0.72 + g]), [f.biust, f.biust * 0.98, f.biust * 0.86], { ...m, bone: 'kreg2', k: 0.045 }); c.egg(x([B[0] * 0.48, f.mied - 0.03, -B[2] * 0.55]), [B[0] * 0.5, 0.095, B[2] * 0.62], { ...m, bone: 'miednica', k: 0.06 }); });
   if (f.brzuch) c.egg(f.brzuch.c, [f.brzuch.r[0] + g, f.brzuch.r[1], f.brzuch.r[2] + g], { ...m, bone: 'kreg1', k: 0.08 });
 }
 /** Szyja z karkiem i dekoltem. */
-function szyja(c: Clay, f: F, dekolt = 0.02) {
+export function szyja(c: Clay, f: F, dekolt = 0.02) {
   c.limb([0, f.szy - 0.06, -0.012], [0, f.glo + 0.035, f.gloZ - 0.008], f.szyjaR * 1.14, f.szyjaR * 0.97, { slot: 1, col: N, gloss: 0.4, bone: ['szyja', 'szyja'], k: 0.03 });
   if (!f.kob && f.id !== 'g') c.egg([0, f.szy + 0.05, f.gloZ + f.szyjaR * 0.72], [0.012, 0.016, 0.012], { slot: 1, col: N, bone: 'szyja', k: 0.014 });
   if (dekolt > 0) c.egg([0, f.szy - 0.05, 0.012], [f.klatka[0] * 0.62, 0.05, f.klatka[2] * 0.62], { slot: 1, col: N, gloss: 0.4, bone: 'kreg2', k: 0.05 });
 }
 /** Rękawy: r0 bark, r1 łokieć, r2 koniec; do: 1 łokieć, 2 nadgarstek. Reszta ręki to skóra. */
-function rekawy(c: Clay, f: F, r0: number, r1: number, r2: number, doK: number, m: Mix = {}, skora = true) {
+export function rekawy(c: Clay, f: F, r0: number, r1: number, r2: number, doK: number, m: Mix = {}, skora = true) {
   const A = f.bark, B = lokiec(f), C = nadgarstek(f);
   c.both((s, x) => {
     const q = s > 0 ? 'L' : 'P', R = f.rekaR;
@@ -35,20 +35,20 @@ function rekawy(c: Clay, f: F, r0: number, r1: number, r2: number, doK: number, 
   });
 }
 /** Fałdy tkaniny: ukośne przy łokciach i w pasie, pionowe na dole. */
-const faldy = (c: Clay, f: F, sila = 1) => { const rk = reka(f); c.push(p => { const a = rk(p), lok = gauss(a.s - 1, 0.28) * (a.r < 0.12 ? 1 : 0), pasek = gauss(p[1] - f.mied - 0.03, 0.09); return sila * (0.0075 * (lok * (ridge([p[0] * 0.6 + p[1], p[1] * 1.4, p[2]], 21, 2) - 0.6) + pasek * (ridge([p[0] * 0.7, p[1] * 1.5, p[2] * 0.7], 13, 2) - 0.62)) + 0.0042 * (ridge([p[0], p[1] * 0.55, p[2]], 9, 2) - 0.6)); }, 0.012); };
-const guziki = (c: Clay, ys: number[], z: (y: number) => number, x0 = 0, col = '#6b6152', slot = 0, r = 0.0072) => { for (const y of ys) c.egg([x0, y, z(y)], [r, r, 0.004], { col, slot, gloss: 0.7, k: 0.002, bone: y > 1.12 ? 'kreg2' : 'kreg1' }); };
+export const faldy = (c: Clay, f: F, sila = 1) => { const rk = reka(f); c.push(p => { const a = rk(p), lok = gauss(a.s - 1, 0.28) * (a.r < 0.12 ? 1 : 0), pasek = gauss(p[1] - f.mied - 0.03, 0.09); return sila * (0.0075 * (lok * (ridge([p[0] * 0.6 + p[1], p[1] * 1.4, p[2]], 21, 2) - 0.6) + pasek * (ridge([p[0] * 0.7, p[1] * 1.5, p[2] * 0.7], 13, 2) - 0.62)) + 0.0042 * (ridge([p[0], p[1] * 0.55, p[2]], 9, 2) - 0.6)); }, 0.012); };
+export const guziki = (c: Clay, ys: number[], z: (y: number) => number, x0 = 0, col = '#6b6152', slot = 0, r = 0.0072) => { for (const y of ys) c.egg([x0, y, z(y)], [r, r, 0.004], { col, slot, gloss: 0.7, k: 0.002, bone: y > 1.12 ? 'kreg2' : 'kreg1' }); };
 /** Przód tułowia w danej wysokości i odległości od środka (rzutowanie na rzeźbę). */
-const przod = (c: Clay, y: number, x = 0) => { let z = 0.35; for (let i = 0; i < 40; i++) { const d = c.dist([x, y, z]); if (d < 0.0008) break; z -= Math.max(0.0008, d * 0.8); if (z < 0) break; } return z; };
-const plamy = (c: Clay, sila = 0.35) => { c.paint(p => sila * smooth(0.1, 0.5, fbm(p, 7, 3)), { col: n(0.8, 0.77, 0.72) }); };
+export const przod = (c: Clay, y: number, x = 0) => { let z = 0.35; for (let i = 0; i < 40; i++) { const d = c.dist([x, y, z]); if (d < 0.0008) break; z -= Math.max(0.0008, d * 0.8); if (z < 0) break; } return z; };
+export const plamy = (c: Clay, sila = 0.35) => { c.paint(p => sila * smooth(0.1, 0.5, fbm(p, 7, 3)), { col: n(0.8, 0.77, 0.72) }); };
 
 /** Dół bluzki czy marynarki idzie częściowo za udami, żeby noga nie wychodziła przez tkaninę. */
-const naUda = (c: Clay, f: F, y0 = f.mied + 0.02) => { const rk = reka(f); for (const s of [1, -1]) c.paint(p => (rk(p).r < 0.075 && rk(p).s > 0.75 ? 0 : 0.62 * smooth(y0, y0 - 0.1, p[1]) * smooth(0.0, 0.07, p[0] * s)), { bone: s > 0 ? 'udoL' : 'udoP' }); };
+export const naUda = (c: Clay, f: F, y0 = f.mied + 0.02) => { const rk = reka(f); for (const s of [1, -1]) c.paint(p => (rk(p).r < 0.075 && rk(p).s > 0.75 ? 0 : 0.62 * smooth(y0, y0 - 0.1, p[1]) * smooth(0.0, 0.07, p[0] * s)), { bone: s > 0 ? 'udoL' : 'udoP' }); };
 
 // ------------------------------------------------------------ góry
-interface Czesc { nazwa: string; cel: number; res?: number; rob: (c: Clay) => void }
-const T: Mix = { slot: 3, col: N, gloss: 0.12 }, KB: Mix = { slot: 8, col: N, gloss: 0.18 }, K2: Mix = { slot: 9, col: N, gloss: 0.15 };
+export interface Czesc { nazwa: string; cel: number; res?: number; /** Wysokość dolnego brzegu: tam odchudzanie siatki jest ostrożniejsze. */ rab?: number; rob: (c: Clay) => void }
+export const T: Mix = { slot: 3, col: N, gloss: 0.12 }, KB: Mix = { slot: 8, col: N, gloss: 0.18 }, K2: Mix = { slot: 9, col: N, gloss: 0.15 };
 /** Obcina dół tułowia, nie ruszając rękawów. */
-function rabek(c: Clay, f: F, y: number, fala = 0.006) { const rk = reka(f); c.cut(p => (rk(p).r < 0.075 && rk(p).s > 0.75 ? 0.05 : p[1] - y - fala * Math.sin(Math.atan2(p[0], p[2]) * 5 + 1)), { ...T, col: n(0.28), k: 0.006 }); }
+export function rabek(c: Clay, f: F, y: number, fala = 0.006) { const rk = reka(f); c.cut(p => (rk(p).r < 0.075 && rk(p).s > 0.75 ? 0.05 : p[1] - y - fala * Math.sin(Math.atan2(p[0], p[2]) * 5 + 1)), { ...T, col: n(0.28), k: 0.006 }); }
 
 const koszula = (f: F, o: { dl?: number; kieszen?: boolean } = {}): Czesc => ({ nazwa: 'koszula', cel: 2250, rob: c => {
   const R = f.rekaR, g = f.id === 'g' ? 0.012 : 0.014, dl = o.dl ?? f.mied - 0.075, rk = reka(f);
@@ -89,27 +89,27 @@ const garnitur = (f: F): Czesc => ({ nazwa: 'garnitur', cel: 2600, res: 0.0125, 
   naUda(c, f);
 } });
 
-const kitel = (f: F): Czesc => ({ nazwa: 'kitel', cel: 2900, rob: c => {
+export const kitel = (f: F, o: { krawat?: boolean; cel?: number } = {}): Czesc => ({ nazwa: 'kitel', cel: o.cel ?? 2900, rob: c => {
   const R = f.rekaR, yb = f.kr2 - 0.02, dl = 0.52, rk = reka(f), rk0 = (p: V3) => rk(p).r < 0.075 && rk(p).s > 0.75; szyja(c, f, 0); tulow(c, f, 0.026, T); spodnica(c, f, { dol: dl, r0: f.biodra[0] + 0.04, r1: f.biodra[0] + 0.1, sp: 0.9, fala: 0.006, ile: 7, gr: 0.042 }, T); rekawy(c, f, R * 1.45, R * 1.34, R * 1.26, 1.86, T); faldy(c, f, 0.9);
   const kV = 0.42, V = (p: V3) => smooth(0.004, -0.004, Math.abs(p[0]) - kV * (p[1] - yb)) * smooth(-0.01, 0.015, p[2]), kl = (p: V3) => { const y = p[1] - yb, w = 0.04 * smooth(0, 0.08, y); return pas(Math.abs(p[0]), kV * y, kV * y + w, 0.003) * smooth(-0.01, 0.015, p[2]) * smooth(0, 0.02, y) * smooth(f.szy + 0.02, f.szy, p[1]); };
   c.push(p => -0.013 * V(p) + 0.006 * kl(p), 0.016).paint(V, { slot: 8, col: N }).paint(kl, { col: n(1.08) });
-  const kr = (p: V3) => (p[2] > 0 ? smooth(0.003, -0.003, Math.abs(p[0]) - 0.018) * V(p) : 0); c.push(p => 0.01 * kr(p), 0.012).paint(kr, { slot: 5, col: N, gloss: 0.4 });
+  const kr = (p: V3) => (p[2] > 0 ? smooth(0.003, -0.003, Math.abs(p[0]) - 0.018) * V(p) : 0); if (o.krawat !== false) c.push(p => 0.01 * kr(p), 0.012).paint(kr, { slot: 5, col: N, gloss: 0.4 });
   c.push(p => (p[2] > 0 && p[1] < yb ? -0.005 * gauss(p[0] - 0.01, 0.0045) : 0), 0.007); for (const [x0, y0, w, h] of [[0.1, f.mied - 0.1, 0.058, 0.07], [-0.1, f.mied - 0.1, 0.058, 0.07], [0.075, f.kr2 + 0.05, 0.036, 0.042]]) c.push(p => (p[2] > 0 ? 0.006 * pas(p[0], x0 - w, x0 + w, 0.003) * pas(p[1], y0 - h, y0 + h, 0.003) : 0), 0.008);
   guziki(c, [yb - 0.02, yb - 0.12, yb - 0.22, yb - 0.33], y => przod(c, y) - 0.001, 0, '#8f8a80'); c.limb([0.062, f.kr2 + 0.115, przod(c, f.kr2 + 0.1, 0.062) + 0.004], [0.062, f.kr2 + 0.06, przod(c, f.kr2 + 0.06, 0.062) + 0.006], 0.0048, 0.0048, { col: '#31506e', slot: 0, bone: 'kreg2', k: 0.002 }); plamy(c, 0.4);
   for (const q of [1, -1]) c.paint(p => (rk0(p) ? 0 : 0.76 * smooth(f.mied, f.mied - 0.14, p[1]) * smooth(0.0, 0.07, p[0] * q) * smooth(-0.08, 0.0, p[2])), { bone: q > 0 ? 'udoL' : 'udoP' });
 } });
 
-const kurtka = (f: F): Czesc => ({ nazwa: 'kurtka', cel: 2350, rob: c => {
+export const kurtka = (f: F, cel = 2350): Czesc => ({ nazwa: 'kurtka', cel, rob: c => {
   const R = f.rekaR, rk = reka(f), dl = f.mied - 0.055; szyja(c, f, 0); tulow(c, f, 0.028, T); rekawy(c, f, R * 1.42, R * 1.36, R * 1.2, 1.92, T); rabek(c, f, dl, 0); faldy(c, f, 1.3);
   const V = (p: V3) => smooth(0.004, -0.004, Math.abs(p[0]) - 0.4 * (p[1] - f.szy + 0.13)) * smooth(-0.01, 0.015, p[2]); c.push(p => -0.012 * V(p), 0.014).paint(V, { slot: 8, col: N });
   const M = (p: V3) => { const a = rk(p); return Math.max(a.r < 0.12 ? pas(a.s, 1.8, 2.05, 0.015) : 0, a.r > 0.09 || a.s < 0.7 ? smooth(dl + 0.05, dl + 0.042, p[1]) : 0); }; c.push(p => -0.005 * M(p), 0.008).paint(M, { col: n(0.78) });
-  c.both((s, x) => { const x0 = f.klatka[0] * 0.52, y0 = f.kr2 + 0.06; c.push(p => (p[2] > 0 ? 0.0075 * pas(p[0] * s, x0 - 0.05, x0 + 0.05, 0.004) * pas(p[1], y0 - 0.05, y0 + 0.05, 0.004) + 0.005 * pas(p[0] * s, x0 - 0.053, x0 + 0.053, 0.003) * pas(p[1], y0 + 0.022, y0 + 0.053, 0.003) : 0), 0.014); c.box(x([f.bark[0] - 0.052, f.bark[1] + 0.066, -0.004]), [0.052, 0.006, 0.022], 0.005, { ...K2, bone: s > 0 ? 'barkL' : 'barkP', k: 0.004 }, [0, 0, -13 * s]); });
+  c.both((s, x) => { const x0 = f.klatka[0] * 0.52, y0 = f.kr2 + 0.06; if (f.biust) c.push(p => (p[2] > 0 ? 0.007 * pas(p[0] * s - f.biodra[0] * 0.56 + 0.4 * (p[1] - f.mied - 0.05), -0.011, 0.011, 0.004) * pas(p[1], f.mied + 0.01, f.mied + 0.1, 0.005) : 0), 0.01); else c.push(p => (p[2] > 0 ? 0.0075 * pas(p[0] * s, x0 - 0.05, x0 + 0.05, 0.004) * pas(p[1], y0 - 0.05, y0 + 0.05, 0.004) + 0.005 * pas(p[0] * s, x0 - 0.053, x0 + 0.053, 0.003) * pas(p[1], y0 + 0.022, y0 + 0.053, 0.003) : 0), 0.014); c.box(x([f.bark[0] - 0.052, f.bark[1] + 0.066, -0.004]), [0.052, 0.006, 0.022], 0.005, { ...K2, bone: s > 0 ? 'barkL' : 'barkP', k: 0.004 }, [0, 0, -13 * s]); });
   c.push(p => (p[2] > 0 && p[1] < f.szy - 0.1 ? 0.005 * pas(p[0], -0.016, 0.016, 0.003) : 0), 0.007).paint(p => (p[2] > 0 && p[1] < f.szy - 0.1 ? pas(p[0], -0.005, 0.005, 0.003) : 0), { col: '#8a8474', slot: 0, gloss: 0.7 });
   plamy(c, 0.6);
   naUda(c, f);
 } });
 
-const fartuch = (f: F): Czesc => ({ nazwa: 'fartuch', cel: 2740, rob: c => {
+export const fartuch = (f: F): Czesc => ({ nazwa: 'fartuch', cel: 2740, rob: c => {
   const R = f.rekaR, rk = reka(f); szyja(c, f, 0); tulow(c, f, 0.02, T); rekawy(c, f, R * 1.36, R * 1.3, R * 1.3, 1.5, T); rabek(c, f, f.mied - 0.09, 0.006); faldy(c, f);
   c.push(p => { const a = rk(p); return a.r < 0.12 ? 0.008 * pas(a.s, 1.38, 1.5, 0.02) : 0; }, 0.01);
   // zapaska od piersi do kolan
@@ -121,13 +121,13 @@ const fartuch = (f: F): Czesc => ({ nazwa: 'fartuch', cel: 2740, rob: c => {
   naUda(c, f);
 } });
 
-const kamizelka = (f: F): Czesc => ({ nazwa: 'kamizelka', cel: 2350, rob: c => {
+export const kamizelka = (f: F, o: { krawat?: boolean; cel?: number } = {}): Czesc => ({ nazwa: 'kamizelka', cel: o.cel ?? 2350, rob: c => {
   const R = f.rekaR, rk = reka(f), yb = f.kr2 + 0.005; szyja(c, f, 0); tulow(c, f, 0.012, KB); rekawy(c, f, R * 1.42, R * 1.36, R * 1.2, 1.9, KB); faldy(c, f, 1.2);
-  const V = (p: V3) => (p[2] > -0.005 ? smooth(0.004, -0.004, Math.abs(p[0]) - 0.34 * (p[1] - yb)) : 0), W = (p: V3) => { const a = rk(p), otw = Math.hypot((Math.abs(p[0]) - f.bark[0] - 0.012) / 0.062, (p[1] - f.bark[1] + 0.02) / 0.105); return smooth(1, 1.08, otw) * (Math.abs(p[0]) < f.bark[0] - 0.005 || p[1] < f.bark[1] - 0.1 ? 1 : 0) * (1 - V(p)) * smooth(f.szy + 0.012, f.szy, p[1]) * (a.s > 0.35 && a.r < 0.1 && Math.abs(p[0]) > f.klatka[0] + 0.03 ? 0 : 1); };
+  const V = (p: V3) => (p[2] > -0.005 ? smooth(0.004, -0.004, Math.abs(p[0]) - 0.34 * (p[1] - yb)) : 0), W = (p: V3) => { const a = rk(p), otw = Math.hypot((Math.abs(p[0]) - f.bark[0] - 0.012) / 0.062, (p[1] - f.bark[1] + 0.02) / 0.105); return smooth(1, 1.08, otw) * (Math.abs(p[0]) < f.bark[0] - 0.005 || p[1] < f.bark[1] - 0.1 ? 1 : 0) * (1 - V(p)) * smooth(f.szy + 0.012, f.szy, p[1]) * (a.s > 0.35 && a.r < Math.max(0.1, R * 2.1) && Math.abs(p[0]) > f.klatka[0] + 0.03 ? 0 : 1); };
   c.push(p => 0.011 * W(p), 0.014).paint(W, { slot: 3, col: N, gloss: 0.18 }); c.cut(p => (rk(p).r < 0.06 && rk(p).s > 0.75 ? 0.05 : p[1] - (f.mied - 0.045) + 0.045 * gauss(Math.abs(p[0]) - 0.035, 0.03) * (p[2] > 0 ? 1 : 0)), { ...T, col: n(0.28), k: 0.005 });
   c.push(p => { const a = rk(p); return a.r < 0.09 ? 0.006 * pas(a.s, 1.78, 1.92, 0.015) : 0; }, 0.008).paint(p => (rk(p).r < 0.09 ? pas(rk(p).s, 1.76, 1.94, 0.012) : 0), { col: n(1.1) });
   c.push(p => (p[2] > 0 && p[1] < yb ? -0.004 * gauss(p[0] - 0.012, 0.004) : 0), 0.006); for (const s of [1, -1]) c.push(p => (p[2] > 0 ? 0.004 * pas(p[0] * s, 0.045, 0.095, 0.003) * pas(p[1], f.kr1 + 0.005, f.kr1 + 0.019, 0.003) : 0), 0.006);
-  const kr = (p: V3) => (p[2] > 0 ? smooth(0.003, -0.003, Math.abs(p[0]) - 0.015 - 0.014 * smooth(f.szy - 0.05, yb, p[1])) * V(p) : 0); c.push(p => 0.009 * kr(p), 0.01).paint(kr, { slot: 5, col: N, gloss: 0.4 }); c.egg([0, f.szy - 0.034, przod(c, f.szy - 0.034) + 0.002], [0.017, 0.015, 0.012], { slot: 5, col: n(0.9), bone: 'kreg2', k: 0.005 });
+  const kr = (p: V3) => (p[2] > 0 ? smooth(0.003, -0.003, Math.abs(p[0]) - 0.015 - 0.014 * smooth(f.szy - 0.05, yb, p[1])) * V(p) : 0); if (o.krawat !== false) { c.push(p => 0.009 * kr(p), 0.01).paint(kr, { slot: 5, col: N, gloss: 0.4 }); c.egg([0, f.szy - 0.034, przod(c, f.szy - 0.034) + 0.002], [0.017, 0.015, 0.012], { slot: 5, col: n(0.9), bone: 'kreg2', k: 0.005 }); }
   guziki(c, [yb - 0.02, yb - 0.075, yb - 0.13, yb - 0.185], y => przod(c, y) - 0.001, 0, '#2c2422'); plamy(c, 0.3);
   naUda(c, f);
 } });
@@ -149,9 +149,9 @@ const bluzka = (f: F): Czesc => ({ nazwa: 'bluzka', cel: 2250, rob: c => {
 } });
 
 // ------------------------------------------------------------ spódnice i suknie
-interface Klosz { dol: number; r0: number; r1: number; sp: number; fala: number; ile: number; gora?: number; wyp?: number; /** Grubość ścianki. */ gr?: number }
+export interface Klosz { dol: number; r0: number; r1: number; sp: number; fala: number; ile: number; gora?: number; wyp?: number; /** Grubość ścianki. */ gr?: number }
 /** Kloszowa spódnica od pasa do `dol`: r0 na biodrach, r1 na dole, sp spłaszczenie przód–tył. Wagi na kościach fałd. */
-function spodnica(c: Clay, f: F, o: Klosz, m: Mix) {
+export function spodnica(c: Clay, f: F, o: Klosz, m: Mix) {
   const y0 = o.gora ?? f.mied + 0.03, h = y0 - o.dol, R = (y: number) => { const t = clamp((y0 - y) / h); return o.r0 + (o.r1 - o.r0) * t ** (o.wyp ?? 1.15) - 0.035 * smooth(0.12, 0, t); };
   const d = (p: V3, off = 0) => { const th = Math.atan2(p[0], p[2] / o.sp), t = clamp((y0 - p[1]) / h), rr = R(p[1]) + off + o.fala * (0.4 + t) * t * Math.cos(th * o.ile + 0.7 * Math.sin(p[1] * 5)) + 0.5 * o.fala * t * Math.cos(th * (o.ile * 2 + 1) + 2); return (Math.hypot(p[0], p[2] / o.sp) - rr) * 0.72; };
   c.form(p => Math.max(d(p), p[1] - y0, o.dol - p[1]), [0, (y0 + o.dol) / 2, 0], Math.hypot(h / 2, o.r1 + 0.03), { ...m, k: 0.05, bone: 'miednica' });
@@ -162,7 +162,7 @@ function spodnica(c: Clay, f: F, o: Klosz, m: Mix) {
   udzialy.forEach(([bone, u], i) => c.paint(p => { let reszta = 1; for (let k = i + 1; k < udzialy.length; k++) reszta -= udzialy[k][1](p); return reszta > 1e-4 ? clamp(u(p) / reszta) : 0; }, { bone }));
 }
 /** Nogi pod spódnicą: rajstopy w gnieździe 4. */
-function nogi(c: Clay, f: F, od = f.biodro[1]) { c.both((s, x) => { const q = s > 0 ? 'L' : 'P', X = f.biodro[0], r = f.nogaR * 0.82; c.limb(x([X, od - 0.05, 0]), x([X, f.kol, 0.006]), r, r * 0.66, { slot: 4, col: N, gloss: 0.35, bone: [`udo${q}`, `lydka${q}`], k: 0.01 }).limb(x([X, f.kol, 0.006]), x([X, f.kos, -0.012]), r * 0.66, r * 0.42, { slot: 4, col: N, gloss: 0.35, bone: [`lydka${q}`, `lydka${q}`], k: 0.02 }).egg(x([X, f.kol - 0.12, -0.014]), [r * 0.6, 0.11, r * 0.7], { slot: 4, col: N, gloss: 0.35, bone: `lydka${q}`, k: 0.03 }); }); }
+export function nogi(c: Clay, f: F, od = f.biodro[1]) { c.both((s, x) => { const q = s > 0 ? 'L' : 'P', X = f.biodro[0], r = f.nogaR * 0.82; c.limb(x([X, od - 0.05, 0]), x([X, f.kol, 0.006]), r, r * 0.66, { slot: 4, col: N, gloss: 0.35, bone: [`udo${q}`, `lydka${q}`], k: 0.01 }).limb(x([X, f.kol, 0.006]), x([X, f.kos, -0.012]), r * 0.66, r * 0.42, { slot: 4, col: N, gloss: 0.35, bone: [`lydka${q}`, `lydka${q}`], k: 0.02 }).egg(x([X, f.kol - 0.12, -0.014]), [r * 0.6, 0.11, r * 0.7], { slot: 4, col: N, gloss: 0.35, bone: `lydka${q}`, k: 0.03 }); }); }
 
 const sukienka = (f: F): Czesc => ({ nazwa: 'sukienka', cel: 3400, rob: c => {
   const R = f.rekaR, rk = reka(f), tl = f.kr1 + (f.id === 'gk' ? 0.02 : -0.01); szyja(c, f); tulow(c, f, 0.009, T); spodnica(c, f, { dol: f.kol - 0.055, gora: tl + 0.01, r0: f.biodra[0] + 0.012, r1: f.biodra[0] + (f.id === 'gk' ? 0.1 : 0.125), sp: 0.88, fala: 0.02, ile: 9 }, T);
@@ -193,7 +193,7 @@ const slubna = (f: F): Czesc => ({ nazwa: 'slubna', cel: 3500, rob: c => {
   nogi(c, f, 0.4);
 } });
 
-const stula = (c: Clay, f: F, dol: number, x0: number) => { const rk = reka(f), S = (p: V3) => { const a = Math.abs(p[0]), xs = p[2] > 0 ? x0 + 0.018 * smooth(f.szy - 0.1, dol, p[1]) - 0.008 * smooth(f.szy - 0.1, f.szy, p[1]) : 0; return p[2] > 0 ? pas(a, xs - 0.028, xs + 0.028, 0.003) * smooth(dol, dol + 0.006, p[1]) * smooth(f.szy + 0.03, f.szy + 0.01, p[1]) : smooth(f.szy - 0.07, f.szy - 0.06, p[1]) * (a < 0.11 && rk(p).r > 0.05 ? 1 : 0) * smooth(f.szy + 0.03, f.szy + 0.01, p[1]); }; c.push(p => 0.009 * S(p), 0.012).paint(S, { slot: 5, col: N, gloss: 0.4 }); c.paint(p => { if (p[2] < 0) return 0; const a = Math.abs(p[0]) - x0 - 0.018, y = p[1] - dol - 0.07; return S(p) * Math.max(pas(p[1], dol + 0.012, dol + 0.022, 0.002), Math.max(pas(a, -0.0055, 0.0055, 0.002) * pas(y, -0.032, 0.026, 0.002), pas(a, -0.018, 0.018, 0.002) * pas(y, 0.002, 0.012, 0.002))); }, { col: '#b99a55', slot: 0, gloss: 0.75 }); };
+export const stula = (c: Clay, f: F, dol: number, x0: number) => { const rk = reka(f), S = (p: V3) => { const a = Math.abs(p[0]), xs = p[2] > 0 ? x0 + 0.018 * smooth(f.szy - 0.1, dol, p[1]) - 0.008 * smooth(f.szy - 0.1, f.szy, p[1]) : 0; return p[2] > 0 ? pas(a, xs - 0.028, xs + 0.028, 0.003) * smooth(dol, dol + 0.006, p[1]) * smooth(f.szy + 0.03, f.szy + 0.01, p[1]) : smooth(f.szy - 0.07, f.szy - 0.06, p[1]) * (a < 0.11 && rk(p).r > 0.05 ? 1 : 0) * smooth(f.szy + 0.03, f.szy + 0.01, p[1]); }; c.push(p => 0.009 * S(p), 0.012).paint(S, { slot: 5, col: N, gloss: 0.4 }); c.paint(p => { if (p[2] < 0) return 0; const a = Math.abs(p[0]) - x0 - 0.018, y = p[1] - dol - 0.07; return S(p) * Math.max(pas(p[1], dol + 0.012, dol + 0.022, 0.002), Math.max(pas(a, -0.0055, 0.0055, 0.002) * pas(y, -0.032, 0.026, 0.002), pas(a, -0.018, 0.018, 0.002) * pas(y, 0.002, 0.012, 0.002))); }, { col: '#b99a55', slot: 0, gloss: 0.75 }); };
 
 const habit = (f: F): Czesc => ({ nazwa: 'habit', cel: 3100, rob: c => {
   const R = f.rekaR, tl = f.kr1 - 0.01; szyja(c, f, 0); tulow(c, f, 0.024, T); spodnica(c, f, { dol: 0.06, gora: tl + 0.05, r0: f.biodra[0] + 0.022, r1: f.biodra[0] + 0.115, sp: 0.88, fala: 0.02, ile: 7 }, T); rekawy(c, f, R * 1.55, R * 1.75, R * 2.35, 1.84, T); faldy(c, f, 1);
@@ -202,14 +202,14 @@ const habit = (f: F): Czesc => ({ nazwa: 'habit', cel: 3100, rob: c => {
   c.limb([-0.075, tl - 0.01, przod(c, tl, 0.075) + 0.008], [-0.085, tl - 0.34, przod(c, tl - 0.34, 0.085) + 0.012], 0.0075, 0.0085, { col: '#8f7f5e', slot: 0, bone: ['miednica', 'fPrzod'], k: 0.004 }); stula(c, f, 0.6, 0.062); nogi(c, f, 0.4); plamy(c, 0.35);
 } });
 
-const sutanna = (f: F): Czesc => ({ nazwa: 'sutanna', cel: 3400, rob: c => {
-  const R = f.rekaR, tl = f.kr1; szyja(c, f, 0); tulow(c, f, 0.016, T); spodnica(c, f, { dol: 0.07, gora: tl + 0.02, r0: f.biodra[0] + 0.018, r1: f.biodra[0] + 0.115, sp: 0.88, fala: 0.016, ile: 7 }, T); rekawy(c, f, R * 1.5, R * 1.42, R * 1.36, 1.93, T); faldy(c, f, 1);
-  const pk = (p: V3) => pas(p[1], tl - 0.035, tl + 0.035, 0.004) * (Math.abs(p[0]) < 0.15 ? 1 : 0); c.push(p => pk(p) * (0.007 + 0.002 * Math.sin(p[1] * 330)), 0.012).paint(pk, { slot: 9, col: N, gloss: 0.4 });
+export const sutanna = (f: F, cel = 3400): Czesc => ({ nazwa: 'sutanna', cel, rob: c => {
+  const R = f.rekaR, tl = f.kr1; szyja(c, f, 0); tulow(c, f, 0.016, T); spodnica(c, f, { dol: 0.07, gora: tl + 0.02, r0: f.biodra[0] + 0.018, r1: f.biodra[0] + (f.id === 'g' ? 0.15 : 0.115), sp: f.id === 'g' ? 0.94 : 0.88, fala: 0.016, ile: 7 }, T); rekawy(c, f, R * 1.5, R * 1.42, R * 1.36, 1.93, T); faldy(c, f, 1);
+  const pk = (p: V3) => pas(p[1], tl - 0.035, tl + 0.035, 0.004) * (Math.abs(p[0]) < (f.id === 'g' ? 0.3 : 0.15) ? 1 : 0); c.push(p => pk(p) * (0.007 + 0.002 * Math.sin(p[1] * 330)), 0.012).paint(pk, { slot: 9, col: N, gloss: 0.4 });
   c.torus([0, f.szy + 0.014, -0.002], f.szyjaR + 0.007, 0.0145, { ...T, bone: 'szyja', k: 0.008 }, [10, 0, 0]); c.paint(p => (p[2] > 0.02 && p[1] > f.szy - 0.012 ? pas(p[0], -0.02, 0.02, 0.003) : 0), { slot: 8, col: N });
   guziki(c, Array.from({ length: 13 }, (_, i) => f.szy - 0.05 - i * 0.06), y => przod(c, y) - 0.001, 0, '#3a3440', 0, 0.0065); stula(c, f, 0.62, 0.05); nogi(c, f, 0.4); plamy(c, 0.3);
 } });
 
-const spodnie = (f: F, luz = 1): Czesc => ({ nazwa: 'spodnie', cel: 1200, res: 0.0135, rob: c => {
+export const spodnie = (f: F, luz = 1): Czesc => ({ nazwa: 'spodnie', cel: 1200, res: 0.0135, rob: c => {
   const m: Mix = { slot: 4, col: N, gloss: 0.14 }, X = f.biodro[0], r = f.nogaR, B = f.biodra; c.egg([0, f.mied - 0.012, -0.006], [B[0] - 0.004, 0.105, B[2] - 0.003], { ...m, bone: 'miednica' });
   c.both((s, x) => { const q = s > 0 ? 'L' : 'P'; c.egg(x([B[0] * 0.48, f.mied - 0.045, -B[2] * 0.5]), [B[0] * 0.5, 0.095, B[2] * 0.6], { ...m, bone: 'miednica', k: 0.05 }).limb(x([X, f.biodro[1] - 0.03, 0]), x([X, f.kol, 0.006]), r * 1.06, r * 0.82 * luz, { ...m, bone: [`udo${q}`, `lydka${q}`], k: 0.05 }).limb(x([X, f.kol, 0.006]), x([X, 0.075, -0.008]), r * 0.82 * luz, r * 0.74 * luz, { ...m, bone: `lydka${q}`, k: 0.03 }); });
   c.cut(plane([0, 0.05, 0], [0, 1, 0]), { ...m, col: n(0.3), k: 0.004 });

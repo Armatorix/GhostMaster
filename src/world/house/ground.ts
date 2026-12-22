@@ -7,7 +7,7 @@ import type { Papers } from './tex.ts';
 /** Kawałek ziemi pod domem: gdzie jest trawa, gdzie droga, jak faluje teren. */
 export interface Land {
   /** Zewnętrzne krawędzie parteru i piwnicy (bez piwnicy = parter). */ xl: number; xr: number; bl: number; br: number; /** Spód przekroju, poziom, na którym ziemia gaśnie w mroku, i podłoga najniższej kondygnacji. */ low: number; deep: number; yb: number;
-  cell: Cell; paps: Papers; seed: number; /** Prostokąty bez trawy i drzew [x0, z0, x1, z1]. */ bare: [number, number, number, number][]; /** Dodatkowe obniżenie terenu (koryto rzeki). */ dip?: (x: number, z: number) => number; back: number; reach: number;
+  cell: Cell; paps: Papers; seed: number; /** Prostokąty bez trawy i drzew [x0, z0, x1, z1]. */ bare: [number, number, number, number][]; /** Dodatkowe obniżenie terenu (koryto rzeki). */ dip?: (x: number, z: number) => number; /** Wnęki w przekroju ziemi: o ile metrów cofa się przednia ściana w punkcie (x, y). Nic tam nie leży ani nie rośnie. */ wneka?: (x: number, y: number) => number; back: number; reach: number;
 }
 const wob = (x: number, z: number, s: number) => Math.sin(x * 0.37 + s) * Math.cos(z * 0.29 - s * 2) + 0.5 * Math.sin(x * 0.91 - z * 0.7 + s * 3) + 0.3 * Math.sin(x * 2.3 + z * 1.9 + s);
 /** Wysokość terenu. Przy domu i na drodze ucieczki (z od -3 do 0) jest płasko. */
@@ -21,7 +21,7 @@ export function soil(l: Land, m: Mason, top: Skin = { t: 'sciolka', c: '#5d6148'
   patch(u => l.xl - (1 - u) ** 2.1 * l.reach, X => lipZ(l, X), 38, 26); patch(u => l.xr + u ** 2.1 * l.reach, X => lipZ(l, X), 38, 26); patch(u => l.xl + u * (l.xr - l.xl), () => -4.68, 20, 22);
   // przekrój ziemi
   const S: Skin = { t: 'ziemia', c: '#8a7560', s: 2.3 }, band = (y: number, x: number) => { const w = 0.16 * wob(x, 0, l.seed + 1), d = -y + w, deep = Math.max(0, 1 - Math.max(0, d - 0.6) / (1.7 - l.deep)) ** 1.3; return (d < 0.3 ? 0.42 : d < 0.42 ? 0.85 : 0.98 + 0.5 * Math.max(-0.5, Math.min(1, 2.6 * Math.sin(d * 3.1 + 0.3 * Math.sin(x * 0.6)) - 0.9))) * (0.02 + 0.98 * deep) * Math.max(0.03, 1 - (Math.max(0, l.xl - x, x - l.xr) / 34) ** 1.4); };
-  const face = (x0: number, x1: number, yt: (x: number) => number, pow: (u: number) => number, nu: number, nv: number) => m.sheet(nu, nv, (u, v) => { const X = x0 + (x1 - x0) * pow(u), t = yt(X), Y = t + (l.low - t) * (1 - v) ** 1.5, k = v; const bulge = 0.12 * wob(X * 1.9, Y * 2.7, l.seed + 7) + 0.05 * wob(X * 5.1, Y * 6.3, l.seed); return [X, Y, k > 0.999 ? lipZ(l, X) : Math.max(-0.12, 0.05 + bulge)]; }, S, (_u, _v, q) => [q[0] / 2.3, q[1] / 2.3], (_u, _v, q) => band(q[1], q[0]));
+  const face = (x0: number, x1: number, yt: (x: number) => number, pow: (u: number) => number, nu: number, nv: number) => m.sheet(nu, nv, (u, v) => { const X = x0 + (x1 - x0) * pow(u), t = yt(X), Y = t + (l.low - t) * (1 - v) ** 1.5, k = v; const bulge = 0.12 * wob(X * 1.9, Y * 2.7, l.seed + 7) + 0.05 * wob(X * 5.1, Y * 6.3, l.seed); return [X, Y, k > 0.999 ? lipZ(l, X) : Math.max(-0.12, 0.05 + bulge) - (l.wneka?.(X, Y) ?? 0)]; }, S, (_u, _v, q) => [q[0] / 2.3, q[1] / 2.3], (_u, _v, q) => band(q[1], q[0]));
   const g = (x: number) => (x > l.xl && x < l.xr ? -SLAB3 : height(l, x, 0) - 0.02); face(l.xl - l.reach, l.xl, g, u => 1 - (1 - u) ** 2.1, 66, 14); face(l.xr, l.xr + l.reach, g, u => u ** 2.1, 66, 14); if (l.bl > l.xl + 0.05) face(l.xl, l.bl, () => -SLAB3, u => u, Math.ceil((l.bl - l.xl) * 3), 12); if (l.br < l.xr - 0.05) face(l.br, l.xr, () => -SLAB3, u => u, Math.ceil((l.xr - l.br) * 3), 12); face(l.bl, l.br, () => l.yb - SLAB3, u => u, 44, 6);
 }
 
@@ -43,7 +43,7 @@ const RELICS: ((m: Mason) => void)[] = [
 ];
 /** Kości, korzenie, kamienie i zguby w przekroju. */
 export function buried(l: Land, m: Mason, roots: readonly number[]) {
-  const r = m.rnd, inHouse = (x: number, y: number) => x > l.bl - 0.5 && x < l.br + 0.5 && y > l.yb - 0.75, y0 = l.deep - 0.2; let kind = Math.floor(r() * RELICS.length);
+  const r = m.rnd, inHouse = (x: number, y: number) => x > l.bl - 0.5 && x < l.br + 0.5 && y > l.yb - 0.75 || (l.wneka?.(x, y) ?? 0) > 0, y0 = l.deep - 0.2; let kind = Math.floor(r() * RELICS.length);
   for (let i = 0; i < 26; i++) { const x = l.xl - 10 + r() * (l.xr - l.xl + 20), y = y0 + r() * (-0.75 - y0); if (inHouse(x, y) || (x > l.xl - 0.4 && x < l.xr + 0.4 && y > -0.8)) continue; const f = RELICS[kind++ % RELICS.length]; m.at(x, y, 0.16, (r() - 0.5) * 0.7, 0.95 + r() * 0.45, () => f(m)); }
   for (let i = 0; i < 90; i++) { const x = l.xl - 13 + r() * (l.xr - l.xl + 26), y = l.deep - 0.8 + r() * (0.5 - l.deep); if (inHouse(x, y)) continue; const s = 0.06 + r() ** 3 * 0.32; m.blob(x, y, 0.07, s * 1.3, s, s, { t: 'beton', c: ['#77726a', '#625c56', '#857a68'][i % 3], s: 0.8, vary: 0.2 }, s > 0.2 ? 7 : 5, 0.12); }
   // korzenie: od drzew i samopas

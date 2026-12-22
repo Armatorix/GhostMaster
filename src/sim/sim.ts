@@ -1,8 +1,10 @@
-import type { DemonId, LevelDef, PersonDef, PowerDef, RoomDef, Tag, AnchorType, PropKind } from '../data/types.ts';
+import type { ChapterId, DemonId, LevelDef, PersonDef, PowerDef, RoomDef, Tag, AnchorType, PropKind } from '../data/types.ts';
 import { DEMONS } from '../data/demons.ts';
+import { CHAPTERS } from '../data/levels.ts';
 import { PROPS } from '../data/props.ts';
 import { Nav, floorY, FLOOR_H, type Step } from './nav.ts';
 import * as L from './lines.ts';
+import type { Txt } from '../i18n.ts';
 
 export const MAX_DREAD = 100;
 /** Moc rzucona na „sam” kosztuje więcej niż wydana ręcznie. */
@@ -11,7 +13,7 @@ const WALK = 62;
 const RUN = 150;
 
 export interface Anchor {
-  id: string; room: string; type: AnchorType; kind: PropKind; label: string; x: number; y: number; w: number; h: number;
+  id: string; room: string; type: AnchorType; kind: PropKind; label: Txt; x: number; y: number; w: number; h: number;
 }
 
 export interface RoomState {
@@ -40,12 +42,18 @@ export interface Person {
   known: Set<Tag>;
   memory: Map<string, { n: number; t: number }>;
   holdUntil: number;
+  /** Do kiedy nie zrobi kroku (korzenie, lód pod nogami). */
+  stuckUntil: number;
   outside: boolean;
   lastTalk: number;
   target: DemonId | null;
   ritual: number;
   restUntil: number;
   lockTalk: number;
+  /** Do kiedy: nie uspokaja się, stoi jak kamień, boi się mocniej. */
+  chillUntil: number;
+  stoneUntil: number;
+  markUntil: number;
 }
 
 export interface Demon {
@@ -63,7 +71,7 @@ export interface Demon {
 export type SimEvent =
   | { type: 'cast'; demon: DemonId; power: PowerDef; room: string; rooms: string[]; target?: string; x: number; y: number }
   | { type: 'scare'; person: string; fear: number; unease: number; phobia: boolean; stale: boolean; x: number; y: number }
-  | { type: 'say'; person: string; text: string }
+  | { type: 'say'; person: string; text: Txt }
   | { type: 'panic'; person: string }
   | { type: 'left'; person: string; side: 'L' | 'R' }
   | { type: 'light'; room: string; on: boolean }
@@ -73,7 +81,7 @@ export type SimEvent =
   | { type: 'banish'; demon: DemonId; person: string }
   | { type: 'back'; demon: DemonId }
   | { type: 'crack'; amount: number }
-  | { type: 'seal'; demon: DemonId }
+  | { type: 'seal'; demon?: DemonId }
   | { type: 'hour'; hour: number }
   | { type: 'end'; won: boolean };
 
@@ -111,10 +119,13 @@ export class Sim {
   private rand: () => number;
   private hour = 0;
   private yield = 1;
-  private lastLine = '';
+  private lastLine: Txt | null = null;
+
+  private chapter: ChapterId;
 
   constructor(level: LevelDef, team: TeamMember[], seed = 1) {
     this.level = level;
+    this.chapter = CHAPTERS.find(c => c.levels.some(l => l.id === level.id))?.id ?? 'wies';
     this.rand = rng(seed);
     this.nav = new Nav(level);
     this.dread = level.startDread;
@@ -135,7 +146,7 @@ export class Sim {
         def, room: def.start, x: r.x + 40 + this.rand() * (r.w - 80), y: floorY(level, r.floor), dir: this.rand() < 0.5 ? 1 : -1,
         path: [], stairT: 0, moving: false, running: false, mood: 'calm', moodUntil: 0, idle: 2 + this.rand() * 8,
         unease: def.traits.includes('egzorcysta') ? 55 : 0, fear: 0, lastScare: -99, known: new Set(), memory: new Map(),
-        holdUntil: 0, outside: false, lastTalk: -99, target: null, ritual: 0, restUntil: 15, lockTalk: -99,
+        holdUntil: 0, stuckUntil: 0, outside: false, lastTalk: -99, target: null, ritual: 0, restUntil: 15, lockTalk: -99, chillUntil: 0, stoneUntil: 0, markUntil: 0,
       });
     }
     for (const m of team) {
@@ -231,6 +242,8 @@ export class Sim {
     if (crowd === 1) fear *= pw.id === 'cien' ? 2 : 1.2;
     else if (crowd > 3) fear *= 0.85;
     if (p.mood === 'sleep') fear *= pw.id === 'koszmar' ? 2 : 1.3;
+    if (this.t < p.markUntil) fear *= 1.5;
+    if (this.t < p.stoneUntil) fear *= 1.3;
     if (this.has(p, 'twardziel')) fear *= 0.75;
     if (this.has(p, 'panikarz')) fear *= 1.25;
     if (this.has(p, 'sceptyk')) unease *= 0.5;
@@ -336,12 +349,20 @@ export class Sim {
     }
     if (pw.effect === 'hold') {
       this.stop(p);
-      p.mood = 'search'; p.moodUntil = this.t + pw.effectTime!; p.holdUntil = this.t + pw.effectTime!;
+      p.mood = 'search'; p.moodUntil = this.t + pw.effectTime!; p.holdUntil = this.t + pw.effectTime!; if (pw.still) p.stuckUntil = p.holdUntil;
       if (pw.id === 'worek') this.say(p, L.SEARCH, 0);
+      return;
+    }
+    if (pw.effect === 'chill') p.chillUntil = this.t + pw.effectTime!;
+    if (pw.effect === 'mark') p.markUntil = this.t + pw.effectTime!;
+    if (pw.effect === 'stone') {
+      this.stop(p);
+      p.mood = 'startled'; p.stoneUntil = p.moodUntil = p.holdUntil = this.t + pw.effectTime!;
       return;
     }
     if (this.t < p.holdUntil) return;
     if (pw.effect === 'push') { this.flee(p, 5); return; }
+    if (pw.effect === 'stray') { this.stray(p); return; }
     if (pw.tier === 1) {
       if (this.has(p, 'ciekawski') && p.room !== source && p.mood === 'calm') {
         this.say(p, L.INVESTIGATE, 0);
@@ -364,7 +385,7 @@ export class Sim {
       this.events.push({ type: 'crack', amount: this.seal / this.level.seal.need });
       if (this.seal >= this.level.seal.need) {
         this.sealBroken = true;
-        this.dread = Math.min(MAX_DREAD, this.dread + 25);
+        this.dread = Math.min(MAX_DREAD, this.dread + (this.level.seal.demon ? 25 : 45));
         this.events.push({ type: 'seal', demon: this.level.seal.demon });
       }
     }
@@ -377,7 +398,7 @@ export class Sim {
     p.fear = 100;
     p.mood = 'panic';
     p.running = true;
-    p.holdUntil = 0;
+    p.holdUntil = p.stoneUntil = p.stuckUntil = 0;
     this.events.push({ type: 'panic', person: p.def.id });
     this.say(p, L.PANIC, 0);
     if (p.stairT === 0) p.path = this.nav.pathOut(p.room, p.x);
@@ -406,12 +427,12 @@ export class Sim {
     if (p.mood === 'ritual') p.mood = 'calm';
   }
 
-  private say(p: Person, lines: string[], gap: number) {
+  private say(p: Person, { wspolne, lokalne }: L.Dymki, gap: number) {
     if (this.t - p.lastTalk < gap) return;
     // jeden dymek naraz w pokoju, żeby tłum nie zasłaniał sceny
     if (gap > 0 && this.inRoom(p.room).some(o => o !== p && this.t - o.lastTalk < 2.2)) return;
     p.lastTalk = this.t;
-    const fresh = lines.filter(l => l !== this.lastLine);
+    const lines = [...wspolne, ...lokalne[this.chapter]], fresh = lines.filter(l => l !== this.lastLine);
     this.lastLine = fresh[Math.floor(this.rand() * fresh.length)] ?? lines[0];
     this.events.push({ type: 'say', person: p.def.id, text: this.lastLine });
   }
@@ -444,6 +465,13 @@ export class Sim {
     const to = [...adj].sort((a, b) => score(b) - score(a))[0];
     this.goTo(p, to, undefined, true);
     p.mood = 'flee'; p.moodUntil = this.t + 8; p.idle = rest;
+  }
+
+  /** Leszy myli drogi: każdy wybiega do innego, przypadkowego pokoju. */
+  private stray(p: Person) {
+    const rooms = this.level.rooms.filter(r => r.id !== p.room);
+    this.goTo(p, rooms[Math.floor(this.rand() * rooms.length)].id, undefined, true);
+    p.mood = 'flee'; p.moodUntil = this.t + 12; p.idle = 4;
   }
 
   private wander(p: Person) {
@@ -602,6 +630,7 @@ export class Sim {
     if (p.mood === 'search') {
       if (p.stairT > 0) { this.advance(p, dt); return; }
       if (this.t >= p.moodUntil) { p.mood = 'calm'; p.idle = 1; return; }
+      if (this.t < p.stuckUntil) return;
       const r = this.nav.rooms.get(p.room)!;
       if (!p.path.length) p.path = [{ kind: 'walk', x: r.x + 26 + this.rand() * (r.w - 52) }];
       this.advance(p, dt * 0.8);
@@ -616,7 +645,7 @@ export class Sim {
 
   private calmDown(p: Person, dt: number) {
     const since = this.t - p.lastScare;
-    if (since < 7) return;
+    if (since < 7 || this.t < p.chillUntil) return;
     const mates = this.inRoom(p.room).filter(o => o !== p && o.fear < 60);
     const lit = this.rooms.get(p.room)!.light;
     let rate = 0.55 + (lit ? 0.25 : 0) + (mates.length ? 0.3 : 0);

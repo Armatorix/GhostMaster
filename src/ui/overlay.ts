@@ -1,12 +1,13 @@
 import { Vector3 } from 'three';
 import type { DemonId } from '../data/types.ts';
+import { lang, type Lang, type Say } from '../i18n.ts';
 import type { Hover, Stage } from '../world/stage.ts';
 import { fluxOf } from './art.ts';
 import { glyph } from './icons.ts';
 import { fbm, noise, stamps } from './tex.ts';
 
 type C = CanvasRenderingContext2D;
-interface Bubble { person: string; text: string; t: number; im: HTMLCanvasElement | null; cry: boolean; w: number; tilt: number }
+interface Bubble { person: string; text: Say; t: number; im: HTMLCanvasElement | null; /** W jakim języku jest gotowy dymek. */ tongue: Lang; cry: boolean; w: number; tilt: number }
 const LIFE = 2.9, BH = 32, INK = '#1c120c';
 
 /** Nakładka 2D na obraz 3D: woskowe pieczęcie nad siedliskami, paski nad głowami, dymki z podartego papieru, zasięg mocy. */
@@ -14,7 +15,7 @@ export class Overlay {
   private c: C; private cv: HTMLCanvasElement; private w = 1; private h = 1; private d = 1; private bubbles: Bubble[] = []; private v = new Vector3(); private mists = new Map<string, HTMLCanvasElement>(); private seals = new Map<string, HTMLCanvasElement>(); private rise = 0; private last: DemonId | null = null;
   constructor(cv: HTMLCanvasElement) { this.cv = cv; this.c = cv.getContext('2d')!; }
   size(w: number, h: number) { const d = (this.d = Math.min(2, devicePixelRatio || 1)); this.w = w; this.h = h; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); this.c.setTransform(d, 0, 0, d, 0, 0); }
-  say(person: string, text: string) { this.bubbles = this.bubbles.filter(b => b.person !== person); this.bubbles.push({ person, text, t: 0, im: null, cry: false, w: 0, tilt: (Math.random() - 0.5) * 0.07 }); }
+  say(person: string, text: Say) { this.bubbles = this.bubbles.filter(b => b.person !== person); this.bubbles.push({ person, text, t: 0, im: null, tongue: lang(), cry: false, w: 0, tilt: (Math.random() - 0.5) * 0.07 }); }
   clear() { this.bubbles = []; this.c.clearRect(0, 0, this.w, this.h); }
 
   draw(st: Stage, ui: { selected: DemonId | null; hover: Hover; preview: string[] | null; t: number; dt: number; calm: boolean }) {
@@ -71,15 +72,15 @@ export class Overlay {
 
   /** Dymek: strzęp papieru z atramentem, a w panice nasiąknięty czerwienią. */
   private rip(b: Bubble) {
-    const c = this.c; c.font = '500 16px "Alegreya Sans", sans-serif'; b.w = Math.ceil(c.measureText(b.text).width) + 30; const im = document.createElement('canvas'), q = im.getContext('2d')!, d = this.d; im.width = b.w * d; im.height = BH * d; q.scale(d, d); const src = b.cry ? stamps.cry : stamps.scrap;
+    const c = this.c, said = String(b.text); b.tongue = lang(); c.font = '500 16px "Alegreya Sans", sans-serif'; b.w = Math.ceil(c.measureText(said).width) + 30; const im = document.createElement('canvas'), q = im.getContext('2d')!, d = this.d; im.width = b.w * d; im.height = BH * d; q.scale(d, d); const src = b.cry ? stamps.cry : stamps.scrap;
     if (src) { const s = 26, e = 11, W = src.width, H = src.height, w = b.w, h = BH, sx = [0, s, W - s, W], sy = [0, s, H - s, H], dx = [0, e, w - e, w], dy = [0, e, h - e, h]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) q.drawImage(src, sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j], dx[i] - 0.2, dy[j] - 0.2, dx[i + 1] - dx[i] + 0.4, dy[j + 1] - dy[j] + 0.4); }
     else { q.fillStyle = b.cry ? '#6b1420' : '#b3a37d'; q.fillRect(2, 2, b.w - 4, BH - 4); }
-    q.font = `${b.cry ? 800 : 500} 16px "Alegreya Sans", sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = b.cry ? '#fff1dc' : INK; q.fillText(b.text, b.w / 2, BH / 2 + 0.5); b.im = im;
+    q.font = `${b.cry ? 800 : 500} 16px "Alegreya Sans", sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = b.cry ? '#fff1dc' : INK; q.fillText(said, b.w / 2, BH / 2 + 0.5); b.im = im;
   }
   private talk(st: Stage, dt: number) {
     const c = this.c, sim = st.sim, used: { x: number; y: number; w: number }[] = []; for (const b of this.bubbles) b.t += dt; this.bubbles = this.bubbles.filter(b => b.t < LIFE && sim.person(b.person).mood !== 'gone');
     for (const b of this.bubbles) {
-      const cry = sim.person(b.person).mood === 'panic'; if (!b.im || cry !== b.cry) { b.cry = cry; this.rip(b); } const p = st.screen(st.headOf(b.person, this.v)), x = Math.max(8 + b.w / 2, Math.min(this.w - 8 - b.w / 2, p.x)); let y = Math.max(BH + 12, p.y - 24);
+      const cry = sim.person(b.person).mood === 'panic'; if (!b.im || cry !== b.cry || b.tongue !== lang()) { b.cry = cry; this.rip(b); } const p = st.screen(st.headOf(b.person, this.v)), x = Math.max(8 + b.w / 2, Math.min(this.w - 8 - b.w / 2, p.x)); let y = Math.max(BH + 12, p.y - 24);
       for (let i = 0; i < 4; i++) { const o = used.find(q => Math.abs(q.x - x) < (q.w + b.w) / 2 && Math.abs(q.y - y) < BH + 2); if (!o) break; y = o.y - BH - 3; } used.push({ x, y, w: b.w });
       const e = Math.min(1, b.t * 7), k = 0.7 + 0.3 * (1 - (1 - e) ** 3); c.save(); c.globalAlpha = Math.min(1, b.t * 9, (LIFE - b.t) * 4); c.translate(x, y - BH / 2); c.rotate(b.tilt * (cry ? 1.6 : 1) + (cry ? Math.sin(b.t * 40) * 0.012 : 0)); c.scale(k, k); c.drawImage(b.im!, -b.w / 2, -BH / 2, b.w, BH); c.restore();
     }

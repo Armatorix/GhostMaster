@@ -17,7 +17,7 @@ export function lapa(w: Warsztat, x: number, z: number, h: number, kx: number, k
   for (let i = -1; i <= 1; i++) w.ball(0.02, x + kx * 0.05 + i * 0.028 * Math.abs(kz), 0.03, z + kz * 0.05 + i * 0.028 * Math.abs(kx), col, { tw: 'zelazo', gladko: 6 });
 }
 /** Butelka z szyjką. */
-export const butelka = (w: Warsztat, x: number, y: number, z: number, h: number, col: string, o: Dot = {}) => w.lathe([[0, 0], [h * 0.15, 0.003], [h * 0.155, h * 0.55], [h * 0.05, h * 0.78], [h * 0.05, h * 0.97], [h * 0.06, h], [0, h]], x, y, z, col, { tw: 'gladkie', rough: 0.12, sides: 10, ...o });
+export const butelka = (w: Warsztat, x: number, y: number, z: number, h: number, col: string, o: Dot & { sides?: number } = {}) => w.lathe([[0, 0], [h * 0.15, 0.003], [h * 0.155, h * 0.55], [h * 0.05, h * 0.78], [h * 0.05, h * 0.97], [h * 0.06, h], [0, h]], x, y, z, col, { tw: 'gladkie', rough: 0.12, sides: 10, ...o });
 export const kubek = (w: Warsztat, x: number, y: number, z: number, r: number, h: number, col: string, o: Dot = {}) => { w.lathe([[0, 0], [r * 0.82, 0], [r, h], [r * 0.9, h], [r * 0.74, h * 0.12], [0, h * 0.12]], x, y, z, col, { tw: 'emalia', sides: 10, faza: 0.002, ...o }); return w.ring(r * 0.6, 0.006, x + r * 1.05, y + h * 0.5, z, col, { tw: 'emalia', arc: 3.6, rot: [0, 0, -100], segs: 7, sides: 4 }); };
 export const talerz = (w: Warsztat, x: number, y: number, z: number, r: number, col: string, o: Dot = {}) => w.lathe([[0, 0], [r * 0.55, 0], [r, r * 0.17], [r * 0.99, r * 0.21], [r * 0.58, r * 0.07], [0, r * 0.06]], x, y, z, col, { tw: 'emalia', sides: 14, faza: 0.002, ...o });
 /** Nieregularna kałuża albo plama na podłodze. */

@@ -121,8 +121,8 @@ export class Mebel extends Kit {
   }
   /** Zamyka mebel: składa siatkę i podpina ruch. `make` szykuje sprężyny i oddaje funkcję klatki. `live` = mebel rusza się też w spoczynku (zegar, firany). */
   rig(depth: number, make: (m: Ruch) => () => void, o: { rest?: { y: number; z: number }; live?: boolean } = {}): PropRig {
-    this.build(); const m = new Ruch(this.r(0, 50)), move = make(m), { uH, uFx } = this.u, pul = this.cell.u.lPulAc.value; let asleep = false; const go = () => { m.wind = m.k * 0.6 + m.c; m.breath = 0; move(); uH.value.set(m.k, m.c, m.wind, m.breath); };
-    go(); return { obj: this.obj, depth, rest: o.rest, haunt: (t, k, c) => { m.step(t, k, c); const idle = m.k < 1e-3 && m.c < 1e-3; if (idle && asleep && !o.live) return; asleep = idle && m.still(); if (pul.w > 0.02) { const s = 0.06 / Math.max(pul.x, pul.y, pul.z, 0.05); uFx.value.r += (pul.x * s / 0.06 - uFx.value.r) * 0.06; uFx.value.g += (pul.y * s / 0.06 - uFx.value.g) * 0.06; uFx.value.b += (pul.z * s / 0.06 - uFx.value.b) * 0.06; } go(); } };
+    this.build(); const m = new Ruch(this.r(0, 50)), move = make(m), { uH, uFx } = this.u, pA = this.cell.u.lPulAc.value, pB = this.cell.u.lPulBc.value; let asleep = false; const go = () => { m.wind = m.k * 0.6 + m.c; m.breath = 0; move(); uH.value.set(m.k, m.c, m.wind, m.breath); };
+    go(); return { obj: this.obj, depth, rest: o.rest, haunt: (t, k, c) => { m.step(t, k, c); const idle = m.k < 1e-3 && m.c < 1e-3; if (idle && asleep && !o.live) return; asleep = idle && m.still(); const pul = pB.w > pA.w ? pB : pA, top = Math.max(pul.x, pul.y, pul.z); if (pul.w > 0.02 && top > 0.01) { const f = uFx.value; f.r += (pul.x / top - f.r) * 0.12; f.g += (pul.y / top - f.g) * 0.12; f.b += (pul.z / top - f.b) * 0.12; } go(); } };
   }
 }
 function ballGrid(nu: number, nv: number, f: (a: number, b: number) => V3) {

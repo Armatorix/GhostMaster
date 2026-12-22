@@ -1,0 +1,51 @@
+import { tx } from '../../i18n.ts';
+import type { LevelDef } from '../types.ts';
+
+export const blok: LevelDef = {
+  id: 'blok',
+  name: tx('Blok nr 13, klatka C', 'Block 13, Staircase C'),
+  place: tx('Osiedle Przyszłości', 'Estate of the Future'),
+  brief: [
+    tx('Jutro spisują liczniki, więc cała klatka siedzi po ciemku i udaje, że nikt tu nie mieszka. My naprawdę tu mieszkamy i nikt nas nigdy nie spisał.', 'The meters get read tomorrow, so the whole staircase is sitting in the dark, pretending nobody lives here. We really do live here, and nobody has ever counted us.'),
+    tx('Ściany są tak cienkie, że jeden krzyk wystarcza na cztery piętra. A w piwnicy coś zamienia rowery w kamień. Administracja twierdzi, że to wilgoć.', 'The walls are so thin that one scream does all four floors. Meanwhile something in the basement is turning bicycles to stone. The housing office says it’s damp.'),
+  ],
+  outro: tx('Klatka C opustoszała. Liczniki stanęły, a czynsz i tak wzrósł.', 'Staircase C is empty. The meters have stopped. The service charge went up anyway.'),
+  ground: 1, floors: 4, roof: 'wlasny', facade: '#8f9aa0',
+  rooms: [
+    { id: 'piwnica', name: tx('Piwnice lokatorskie', 'Basement lockers'), floor: 0, x: 0, w: 440, wall: 'mur', pattern: 'cegla', props: [{ kind: 'sloiki', x: 55 }, { kind: 'skrzynia', x: 160 }, { kind: 'worki', x: 260 }], unlit: true },
+    { id: 'pralnia', name: tx('Pralnia', 'Laundry room'), floor: 0, x: 440, w: 460, wall: 'seledyn', pattern: 'kafle', props: [{ kind: 'pralka', x: 40 }, { kind: 'pralka', x: 100 }, { kind: 'umywalka', x: 170 }, { kind: 'bezpieczniki', x: 250 }, { kind: 'szafa', x: 400 }] },
+    { id: 'klatka', name: tx('Klatka schodowa', 'Stairwell'), floor: 1, x: 0, w: 230, wall: 'seledyn', pattern: 'zygzak', props: [{ kind: 'drzwi', x: 42 }, { kind: 'winda', x: 130 }] },
+    { id: 'krysia', name: tx('Mieszkanie pani Krysi', 'Mrs Krysia\'s flat'), floor: 1, x: 230, w: 330, wall: 'bahama', pattern: 'tulipan', props: [{ kind: 'wersalka', x: 68 }, { kind: 'oltarzyk', x: 185 }, { kind: 'zegar', x: 290 }] },
+    { id: 'adm', name: tx('Administracja', 'Housing office'), floor: 1, x: 560, w: 340, wall: 'orzech', pattern: 'boazeria', props: [{ kind: 'okienko', x: 75 }, { kind: 'kartoteka', x: 200 }, { kind: 'donica', x: 300 }] },
+    { id: 'kawalerka', name: tx('M-3 z meblościanką', 'Flat with the wall unit'), floor: 2, x: 0, w: 330, wall: 'szafran', pattern: 'boazeria', props: [{ kind: 'mebloscianka', x: 104 }, { kind: 'wersalka', x: 268 }] },
+    { id: 'lazienka', name: tx('Łazienka na wymiar', 'Made-to-measure bathroom'), floor: 2, x: 330, w: 170, wall: 'chaber', pattern: 'kafle', props: [{ kind: 'wanna', x: 58 }, { kind: 'lustro', x: 142 }] },
+    { id: 'kuchnia', name: tx('Ślepa kuchnia', 'Windowless kitchen'), floor: 2, x: 500, w: 180, wall: 'mieta', pattern: 'kafle', props: [{ kind: 'kuchenka', x: 30 }, { kind: 'zlew', x: 96 }, { kind: 'lodowka', x: 156 }] },
+    { id: 'damian', name: tx('Pokój Damiana', 'Damian\'s room'), floor: 2, x: 680, w: 220, wall: 'popiel', pattern: 'zygzak', props: [{ kind: 'kanapa', x: 58 }, { kind: 'konsola', x: 168, label: tx('Wieża i kolumny', 'Stereo and speakers') }] },
+    { id: 'suszarnia', name: tx('Suszarnia', 'Drying room'), floor: 3, x: 60, w: 260, wall: 'mleko', pattern: 'brak', props: [{ kind: 'skrzynia', x: 45 }, { kind: 'beczka', x: 112 }, { kind: 'regal', x: 212 }] },
+    { id: 'salon', name: tx('Salon pani Jadwigi', 'Mrs Jadwiga\'s lounge'), floor: 3, x: 320, w: 360, wall: 'zielen', pattern: 'tulipan', props: [{ kind: 'mebloscianka', x: 103 }, { kind: 'telewizor', x: 244 }, { kind: 'okno', x: 322 }] },
+    { id: 'golebnik', name: tx('Gołębnik pana Edka', 'Mr Edek\'s pigeon loft'), floor: 3, x: 680, w: 180, wall: 'glina', pattern: 'deski', props: [{ kind: 'okno', x: 42 }, { kind: 'worki', x: 124, label: tx('Karma dla gołębi', 'Pigeon feed') }] },
+  ],
+  stairs: [
+    { from: 'piwnica', to: 'klatka', x0: 200, x1: 110 },
+    { from: 'pralnia', to: 'adm', x0: 760, x1: 660 },
+    { from: 'klatka', to: 'kawalerka', x0: 170, x1: 270 },
+    { from: 'krysia', to: 'lazienka', x0: 342, x1: 422 },
+    { from: 'adm', to: 'damian', x0: 840, x1: 740 },
+    { from: 'kawalerka', to: 'suszarnia', x0: 200, x1: 100 },
+    { from: 'kuchnia', to: 'salon', x0: 620, x1: 520 },
+    { from: 'damian', to: 'golebnik', x0: 830, x1: 740 },
+  ],
+  exits: ['L'],
+  people: [
+    { id: 'krysia', name: tx('Pani Krysia', 'Mrs Krysia'), bio: tx('Gospodyni klatki. Boi się tylko jednego: butów na mokrej podłodze.', 'Runs the staircase. Fears only one thing: shoes on a wet floor.'), nerve: 0.25, traits: ['twardziel'], phobias: ['woda'], start: 'krysia', haunts: ['krysia', 'klatka', 'pralnia', 'suszarnia'], look: { skin: '#eebf97', hair: '#8a5a4a', hairStyle: 'chustka', top: '#6f7f8e', bottom: '#4a5266', dress: true, build: 'gruby' } },
+    { id: 'czeslaw', name: tx('Prezes Czesław', 'Chairman Czesław'), bio: tx('Prezes spółdzielni od 1986. Osobiście odebrał windę i od tej pory chodzi schodami.', 'Co-op chairman since 1986. Signed off the lift himself and has used the stairs ever since.'), nerve: 0.2, traits: ['sceptyk'], phobias: ['ciasnota'], start: 'adm', haunts: ['adm', 'klatka', 'pralnia', 'piwnica'], look: { skin: '#e8b592', hair: '#b9bcc6', hairStyle: 'krotkie', top: '#5a4a3c', bottom: '#4a3d33', build: 'gruby', extra: 'krawat' } },
+    { id: 'damian', name: tx('Damian', 'Damian'), bio: tx('Od lat straszy ludzi pod klatką. Śpi przy zapalonej lampce.', 'Has spent years scaring people outside the block. Sleeps with a night light on.'), nerve: 0.15, traits: ['twardziel', 'dusza'], phobias: ['ciemnosc'], start: 'damian', haunts: ['damian', 'kuchnia', 'klatka', 'piwnica'], look: { skin: '#f0c39b', hair: '#3b2a1e', hairStyle: 'krotkie', top: '#2f3f5e', bottom: '#2f3f5e' } },
+    { id: 'jadwiga', name: tx('Pani Jadwiga', 'Mrs Jadwiga'), bio: tx('Widzi z okna całe osiedle. Waszego przyjścia nie zauważyła i bardzo to przeżywa.', 'Sees the whole estate from her window. She missed you arriving and is taking it badly.'), nerve: 0.1, traits: ['ciekawski'], phobias: ['lustra'], start: 'salon', haunts: ['salon', 'kuchnia', 'suszarnia', 'lazienka'], look: { skin: '#f3cfae', hair: '#d5d8e2', hairStyle: 'kok', top: '#7a5668', bottom: '#4d4458', dress: true, extra: 'okulary' } },
+    { id: 'edek', name: tx('Pan Edek', 'Mr Edek'), bio: tx('Ma trzydzieści gołębi. Dziś naliczył trzydzieści jeden, ale ten jeden nie grucha.', 'Keeps thirty pigeons. Tonight he counted thirty-one, and the extra one doesn’t coo.'), nerve: 0.15, traits: [], phobias: ['zwierzeta'], start: 'golebnik', haunts: ['golebnik', 'salon', 'damian', 'suszarnia'], look: { skin: '#dba27c', hair: '#c7cad6', hairStyle: 'kapelusz', top: '#6b6148', bottom: '#474238', build: 'chudy', extra: 'wasy' } },
+    { id: 'sloik', name: tx('Patrycja', 'Patrycja'), bio: tx('Co niedzielę wiezie od mamy dwanaście słoików. Każdy trzask to dla niej żałoba.', 'Brings twelve jars home from Mum’s every Sunday. Any sudden crack sends her into mourning.'), nerve: 0, traits: ['panikarz'], phobias: ['halas'], start: 'kawalerka', haunts: ['kawalerka', 'lazienka', 'kuchnia', 'piwnica'], look: { skin: '#f2c9a4', hair: '#7a4a2e', hairStyle: 'dlugie', top: '#7d6a3c', bottom: '#3b4258' } },
+    { id: 'kurier', name: tx('Kurier Igor', 'Igor the Courier'), bio: tx('Od siedemnastej szuka mieszkania 47. Klatka C kończy się na 46.', 'Has been looking for flat 47 since 5 p.m. Staircase C stops at 46.'), nerve: 0.05, traits: [], phobias: ['dotyk'], start: 'klatka', haunts: ['klatka', 'kawalerka', 'adm', 'salon', 'piwnica'], look: { skin: '#e3ad86', hair: '#2b2230', hairStyle: 'czapka', top: '#a8742c', bottom: '#30343f', build: 'chudy' } },
+    { id: 'hydraulik', name: tx('Pan Kazimierz', 'Mr Kazimierz'), bio: tx('Hydraulik. Obiecał być między ósmą a szesnastą. Roku nie podał.', 'The plumber. Said he’d come between eight and four. Didn’t say which year.'), nerve: 0.15, traits: ['zlotaraczka'], phobias: ['burza'], start: 'pralnia', haunts: ['pralnia', 'lazienka', 'kuchnia', 'piwnica'], look: { skin: '#dba27c', hair: '#5a4634', hairStyle: 'krotkie', top: '#4b6a7f', bottom: '#33405e', build: 'gruby', extra: 'wasy' } },
+  ],
+  seal: { room: 'piwnica', x: 350, demon: 'bazyliszek', need: 90, hint: tx('W Piwnicach lokatorskich wisi na łańcuchu pęk kluczy i lusterko od roweru. Bazyliszek siedzi cicho, bo boi się własnego odbicia. Nastrasz tam kogoś porządnie, a lusterko pęknie.', 'A bunch of keys and a bicycle mirror hang on a chain in the Basement Lockers. Bazyliszek keeps quiet, because he can’t face his own reflection. Give someone a proper fright down there and the mirror will crack.') },
+  slots: 4, night: 600, parHour: 5, startDread: 50, grit: 0.66,
+};

@@ -1,0 +1,51 @@
+import { tx } from '../../i18n.ts';
+import type { LevelDef } from '../types.ts';
+
+export const urzad: LevelDef = {
+  id: 'urzad',
+  name: tx('Urząd Gminy Zapadłe', 'Zapadłe Municipal Office'),
+  place: tx('Plac Cierpliwości 1, wejście od podwórza', '1 Patience Square, entrance at the back'),
+  brief: [
+    tx('Przyszedłem złożyć skargę na ludzi. Automat wydał mi numerek 413. Obsługują 38, a jest 21:58.', 'I came to file a complaint about people. The machine gave me ticket number 413. They’re serving 38, and it’s 9:58 p.m.'),
+    tx('Połowa urzędu śpi za biurkami, a śpiący boją się mocniej. Uważaj na informatyka: przy jego mierniku duchów każda moc kosztuje o połowę więcej.', 'Half the office is asleep at its desks, and sleepers scare harder. Mind the IT guy: near his ghost meter, every power costs half as much again.'),
+  ],
+  outro: tx('Urząd jest pusty. Skargę rozpatrzono pozytywnie i w terminie, po raz pierwszy w historii gminy.', 'The office is empty. Complaint upheld, and on time, a first in municipal history.'),
+  ground: 0, floors: 4, roof: 'wlasny', facade: '#a59a7e',
+  rooms: [
+    { id: 'hol', name: tx('Hol z numerkami', 'Ticket lobby'), floor: 0, x: 0, w: 380, wall: 'seledyn', pattern: 'zygzak', props: [{ kind: 'numerki', x: 35 }, { kind: 'lawka', x: 130 }, { kind: 'donica', x: 225 }, { kind: 'tablica', x: 298, label: tx('Tablica informacyjna', 'Notice board') }] },
+    { id: 'okienka', name: tx('Sala obsługi', 'Service hall'), floor: 0, x: 380, w: 420, wall: 'bahama', pattern: 'boazeria', props: [{ kind: 'okienko', x: 72, label: tx('Okienko nr 1', 'Window no. 1') }, { kind: 'okienko', x: 210, label: tx('Okienko nr 2', 'Window no. 2') }, { kind: 'okienko', x: 348, label: tx('Okienko nr 3', 'Window no. 3') }] },
+    { id: 'szatnia', name: tx('Szatnia (obowiązkowa)', 'Cloakroom (mandatory)'), floor: 0, x: 800, w: 200, wall: 'orzech', pattern: 'pasiak', props: [{ kind: 'szafa', x: 50 }, { kind: 'lustro', x: 145 }] },
+    { id: 'sekretariat', name: tx('Sekretariat', 'Secretariat'), floor: 1, x: 0, w: 300, wall: 'mieta', pattern: 'boazeria', props: [{ kind: 'biurko', x: 60 }, { kind: 'ksero', x: 150 }, { kind: 'donica', x: 212 }, { kind: 'drzwi', x: 265 }] },
+    { id: 'gabinet', name: tx('Gabinet burmistrza', 'Mayor\'s office'), floor: 1, x: 300, w: 340, wall: 'zielen', pattern: 'gwiazda', props: [{ kind: 'kanapa', x: 66 }, { kind: 'biurko', x: 182 }, { kind: 'gablota', x: 285 }] },
+    { id: 'socjalny', name: tx('Pokój socjalny', 'Staff room'), floor: 1, x: 640, w: 360, wall: 'szafran', pattern: 'kafle', props: [{ kind: 'kuchenka', x: 38 }, { kind: 'zlew', x: 112 }, { kind: 'lodowka', x: 182 }, { kind: 'stol', x: 278 }] },
+    { id: 'archiwum', name: tx('Archiwum zakładowe', 'Records archive'), floor: 2, x: 0, w: 400, wall: 'popiel', pattern: 'brak', props: [{ kind: 'kartoteka', x: 55 }, { kind: 'regal', x: 152 }, { kind: 'kartoteka', x: 345 }] },
+    { id: 'konferencyjna', name: tx('Sala sesyjna', 'Council chamber'), floor: 2, x: 400, w: 320, wall: 'buraczek', pattern: 'boazeria', props: [{ kind: 'stol', x: 66 }, { kind: 'telewizor', x: 180 }, { kind: 'okno', x: 275 }] },
+    { id: 'usc', name: tx('Sala ślubów', 'Registry hall'), floor: 2, x: 720, w: 280, wall: 'roz', pattern: 'gwiazda', props: [{ kind: 'swiece', x: 35 }, { kind: 'biurko', x: 120 }, { kind: 'fisharmonia', x: 225 }] },
+    { id: 'dekoracje', name: tx('Magazyn dekoracji', 'Decorations store'), floor: 3, x: 260, w: 260, wall: 'mur', pattern: 'deski', props: [{ kind: 'skrzynia', x: 45 }, { kind: 'manekin', x: 120, label: tx('Święty Mikołaj z 1994', 'Santa from 1994') }, { kind: 'beczka', x: 200 }] },
+    { id: 'cyfryzacja', name: tx('Wydział Cyfryzacji', 'Department of Digitisation'), floor: 3, x: 520, w: 220, wall: 'chaber', pattern: 'brak', props: [{ kind: 'komputer', x: 55 }, { kind: 'bezpieczniki', x: 165 }] },
+  ],
+  stairs: [
+    { from: 'hol', to: 'sekretariat', x0: 330, x1: 240 },
+    { from: 'okienka', to: 'gabinet', x0: 600, x1: 500 },
+    { from: 'szatnia', to: 'socjalny', x0: 880, x1: 780 },
+    { from: 'sekretariat', to: 'archiwum', x0: 120, x1: 220 },
+    { from: 'gabinet', to: 'konferencyjna', x0: 560, x1: 460 },
+    { from: 'socjalny', to: 'usc', x0: 920, x1: 820 },
+    { from: 'archiwum', to: 'dekoracje', x0: 280, x1: 370 },
+    { from: 'konferencyjna', to: 'cyfryzacja', x0: 500, x1: 600 },
+  ],
+  exits: ['L'],
+  people: [
+    { id: 'bozenka', name: tx('Pani Bożena', 'Mrs Bożena'), bio: tx('Okienko nr 2. Samym spojrzeniem odsyła ludzi po brakujący załącznik.', 'Window no. 2. One look from her and you go home to fetch the missing form.'), nerve: 0.25, traits: ['twardziel'], phobias: ['lustra'], start: 'okienka', haunts: ['okienka', 'socjalny', 'szatnia'], look: { skin: '#f0cdb0', hair: '#7a4632', hairStyle: 'kok', top: '#6f7a5a', bottom: '#3e3a48', build: 'gruby', extra: 'okulary' } },
+    { id: 'cezary', name: tx('Naczelnik Cezary', 'Department Head Cezary'), bio: tx('Kieruje Wydziałem Spraw Różnych. Zasnął w 2011 i od tego czasu dwa razy awansował.', 'Runs Miscellaneous Affairs. Fell asleep in 2011 and has been promoted twice since.'), nerve: 0.15, traits: ['spioch'], phobias: ['halas'], start: 'gabinet', haunts: ['gabinet', 'konferencyjna', 'socjalny'], look: { skin: '#e8b592', hair: '#8a8578', hairStyle: 'lysy', top: '#5b5648', bottom: '#45413a', build: 'gruby', extra: 'krawat' } },
+    { id: 'burmistrz', name: tx('Burmistrz Zbigniew', 'Mayor Zbigniew'), bio: tx('Przeciął sto wstęg. Odkąd trwa kontrola, boi się tylko ręki na ramieniu.', 'Has cut a hundred ribbons. Since the audit began, all he fears is a hand on his shoulder.'), nerve: 0.1, traits: ['panikarz'], phobias: ['dotyk'], start: 'gabinet', haunts: ['gabinet', 'konferencyjna', 'usc', 'sekretariat'], look: { skin: '#f0c39b', hair: '#4a3a30', hairStyle: 'krotkie', top: '#2f3550', bottom: '#2f3550', extra: 'krawat' } },
+    { id: 'petent', name: tx('Petent Adam', 'Adam the Applicant'), bio: tx('Czeka od wtorku. Przyszedł ogolony.', 'Waiting since Tuesday. He arrived clean-shaven.'), nerve: 0, traits: ['spioch'], phobias: ['ciemnosc'], start: 'hol', haunts: ['hol', 'okienka', 'archiwum'], look: { skin: '#e3ad86', hair: '#3a2c22', hairStyle: 'krotkie', top: '#5d6150', bottom: '#3a3f4c', build: 'chudy', extra: 'broda' } },
+    { id: 'wiesia', name: tx('Pani Wiesława', 'Mrs Wiesława'), bio: tx('Numerek 412. Zna całą kolejkę z imienia i dwoje już wyswatała.', 'Ticket 412. Knows the whole queue by name and has already married two of them off.'), nerve: 0.1, traits: ['dusza'], phobias: ['burza'], start: 'hol', haunts: ['hol', 'okienka', 'szatnia', 'usc'], look: { skin: '#f3cfae', hair: '#c9b7a8', hairStyle: 'chustka', top: '#7a4a5a', bottom: '#4b4152', dress: true } },
+    { id: 'mariola', name: tx('Sekretarka Mariola', 'Mariola the Secretary'), bio: tx('Burmistrza nigdy nie ma. Ona jest zawsze i wszystko słyszała.', 'The mayor is never in. Mariola is always in, and she heard that.'), nerve: 0, traits: ['ciekawski'], phobias: ['zwierzeta'], start: 'sekretariat', haunts: ['sekretariat', 'gabinet', 'archiwum', 'socjalny'], look: { skin: '#f6d3b5', hair: '#a87a3c', hairStyle: 'dlugie', top: '#8a3f4c', bottom: '#8a3f4c', dress: true } },
+    { id: 'informatyk', name: tx('Informatyk Patryk', 'Patryk from IT'), bio: tx('Zamówił drukarkę, ale przetarg wygrał miernik duchów. Drukuje równie dobrze.', 'Asked for a printer. The tender was won by a ghost meter. It prints about as well.'), nerve: 0.1, traits: ['zlotaraczka', 'lowca'], phobias: ['ciasnota', 'woda'], start: 'cyfryzacja', haunts: ['cyfryzacja', 'archiwum', 'konferencyjna', 'dekoracje'], look: { skin: '#f2c9a4', hair: '#4a3426', hairStyle: 'kucyk', top: '#3f5a56', bottom: '#2e3444', build: 'chudy' } },
+    { id: 'heniek', name: tx('Portier Henryk', 'Henryk the Porter'), bio: tx('Pilnuje wejścia. Kto go obudzi, musi się wpisać do zeszytu.', 'Guards the entrance. Anyone who wakes him has to sign the book.'), nerve: 0.15, traits: ['spioch'], phobias: ['ciasnota'], start: 'hol', haunts: ['hol', 'szatnia'], look: { skin: '#dba27c', hair: '#b9bcc6', hairStyle: 'krotkie', top: '#6b5a44', bottom: '#3d3f4a', extra: 'wasy' } },
+    { id: 'kontroler', name: tx('Kontroler z województwa', 'The Regional Auditor'), bio: tx('W duchy nie wierzy, ale wpisał was do protokołu jako martwe etaty.', 'Doesn’t believe in ghosts, but has you down in his report as dead weight on the payroll.'), nerve: 0.25, traits: ['sceptyk'], phobias: ['ciasnota', 'zwierzeta'], start: 'konferencyjna', haunts: ['konferencyjna', 'archiwum', 'gabinet', 'okienka'], look: { skin: '#eebf97', hair: '#2b2a30', hairStyle: 'krotkie', top: '#4a4d55', bottom: '#3a3c44', build: 'chudy', extra: 'okulary' } },
+  ],
+  seal: { room: 'archiwum', x: 248, need: 90, hint: tx('W Archiwum zakładowym leży Wielka Okrągła Pieczęć, bez której nic nie istnieje. Demona pod nią nie ma, jest za to groza zbierana od pół wieku. Nastrasz tam kogoś porządnie, a będzie nasza.', 'The Great Round Stamp lies in the Records Archive. Without it, nothing exists. There’s no demon under it, only half a century of filed dread. Give someone a proper fright in there and it’s ours.'), broke: tx('Wielka Pieczęć pękła. Od tej chwili nic nie jest ważne, a cała groza jest nasza.', 'The Great Stamp has cracked. Nothing is valid any more, and all that dread is ours.'), held: tx('Pieczęć cała. Urzędowo nigdy nas tu nie było.', 'The Stamp survived. Officially, we were never here.') },
+  slots: 4, night: 560, parHour: 5, startDread: 50, grit: 0.72,
+};

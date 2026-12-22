@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const level = +(process.argv[2] ?? 0), team = (process.argv[3] ?? 'bebok,utopiec').split(','), root = join(import.meta.dirname, '..'), { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
+const level = /^\d+$/.test(process.argv[2] ?? '0') ? +(process.argv[2] ?? 0) : (await import('../src/data/levels.ts')).LEVELS.findIndex(l => l.id === process.argv[2]), team = (process.argv[3] ?? 'bebok,utopiec').split(','), root = join(import.meta.dirname, '..'), { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 const res = await build({ entryPoints: [join(root, 'src/main.ts')], bundle: true, write: false, outdir: 'x', format: 'iife', target: 'es2022', loader: { '.bin': 'binary', '.woff2': 'dataurl' }, logLevel: 'error' }), pick = e => res.outputFiles.find(f => f.path.endsWith(e))?.text ?? '';
 const dir = await mkdtemp(join(tmpdir(), 'licho-')), page = join(dir, 'i.html'); await writeFile(page, (await readFile(join(root, 'src/index.html'), 'utf8')).replace('/*STYLE*/', () => pick('.css')).replace('/*SCRIPT*/', () => pick('.js').replaceAll('</script', '<\\/script')));
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });

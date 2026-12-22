@@ -9,6 +9,7 @@ import { GLOWY } from './_glowy.ts';
 import { WLOSY } from './_wlosy.ts';
 import { DLONIE } from './_dlonie.ts';
 import { UBRANIA } from './_ubrania.ts';
+import { STROJE } from './_stroje.ts';
 
 /** Rzeźba z limitem trójkątów na część. */
 export interface Lud { s: Sculpt; cel: Record<string, number>; gesto?: (x: number, y: number, z: number) => number }
@@ -28,7 +29,7 @@ function pisz(head: Glowka, list: Surowa[]): Uint8Array {
 }
 
 const args = process.argv.slice(2), draft = args.includes('--draft'), want = args.filter(a => !a.startsWith('--')), out = join(import.meta.dirname, '../../models'); let suma = 0;
-for (const l of [...GLOWY, ...WLOSY, ...DLONIE, ...UBRANIA]) {
+for (const l of [...GLOWY, ...WLOSY, ...DLONIE, ...UBRANIA, ...STROJE]) {
   if (want.length && !want.some(w => l.s.id.startsWith(w))) continue;
   const t = performance.now(), { head, list } = czytaj(bake(l.s, draft ? 1.5 : 1).bytes), maly = list.map(m => redukuj(m, l.cel[m.name] ?? 1e9, l.gesto)), z = deflateRawSync(pisz(head, maly), { level: 9 }); writeFileSync(join(out, `${l.s.id}.bin`), z); suma += z.length;
   console.log(`${l.s.id}: ${(z.length / 1024).toFixed(0)} KB, ${((performance.now() - t) / 1000).toFixed(1)} s | ${maly.map((m, i) => `${m.name} ${list[i].idx.length / 3}→${m.idx.length / 3}`).join(', ')}`);

@@ -1,5 +1,7 @@
 import type { Miary } from './budowa.ts';
-import { gl, kl, mie, noga, reka, szum, type Poza } from './poza.ts';
+import type { Fryz, Postawa, Rzecz } from './obsada.ts';
+import { KIJ, type Chwyt } from './rzeczy.ts';
+import { gl, kl, mie, noga, reka, szum, nowa, REKA_P, type Kanal, type Poza } from './poza.ts';
 
 /** Wszystko, od czego zależy ruch jednej osoby w tej klatce. */
 export interface Ctx {
@@ -7,7 +9,7 @@ export interface Ctx {
   /** Prędkość w układzie postaci (m/s) i kierunek ruchu względem przodu, nachylenie schodów (m w górę na m drogi). */ v: number; kx: number; kz: number; nach: number;
   /** Zdenerwowanie 0..1 (z pasków i nastroju) i strach 0..1. */ nerw: number; lek: number; scare: number;
   since: number; jolt: number; m: Miary; wiek: number; kob: boolean;
-  /** Stałe cechy osoby -1..1. */ c1: number; c2: number; c3: number; styl: number; /** Trzyma coś w prawej ręce. */ rzecz: boolean; kiecka: boolean; kadz: boolean; /** Wysokość siedziska nad podłogą. */ siedz: number;
+  /** Stałe cechy osoby -1..1. */ c1: number; c2: number; c3: number; styl: number; /** Trzyma coś w prawej ręce, jak to niesie i jak się nosi. */ rzecz: boolean; co: Rzecz | undefined; chwyt: Chwyt; post: Postawa | undefined; fryz: Fryz; /** Odmiana posągu 0..3. */ posag: number; /** Dodatkowe wychylenie rzeczy na uchwycie: w przód, w bok, skręt. */ wis: [number, number, number]; kiecka: boolean; kadz: boolean; /** Wysokość siedziska nad podłogą. */ siedz: number;
   /** Punkt modelu (poza wypalona) przeliczony na współrzędne dłoni; x na zewnątrz. */ pkt(x: number, y: number, z: number): readonly [number, number, number]; /** Tak samo, ale (x, y, z) to opuszki palców skierowanych w f. */ pal(x: number, y: number, z: number, f: readonly number[], dl?: number): readonly [number, number, number]; czas: Record<string, number>;
 }
 type Stan = (p: Poza, c: Ctx) => void;
@@ -17,21 +19,53 @@ const luz = (c: Ctx) => (c.m.sylw === 'g' ? 0.2 : c.m.sylw === 'gk' ? 0.17 : c.m
 
 /** Ręka zwisa prawie wyprostowana: wysokość dłoni wynika z wychylenia. */
 const zwis = (x: number, z: number, r = 0.978) => [x, -Math.sqrt(Math.max(0.05, r * r - x * x - z * z)), z] as const;
+/** Noszenie się: odchyłki kręgosłupa i barków oraz ile osoba buja się w staniu. Nerwy je zacierają. */
+const POSTAWY: Record<Postawa, { o: [Kanal, number][]; buja: number; biodra: number }> = {
+  garb: { o: [['k1x', 0.09], ['k2x', 0.16], ['sx', 0.14], ['gx', -0.26], ['Lbp', 0.4], ['Pbp', 0.4], ['my', -0.012]], buja: 0.7, biodra: 0.8 },
+  dumna: { o: [['k1x', -0.03], ['k2x', -0.1], ['sx', -0.05], ['gx', 0.01], ['Lbp', -0.4], ['Pbp', -0.4], ['Lbg', 0.06], ['Pbg', 0.06]], buja: 0.6, biodra: 0.7 },
+  luz: { o: [['k2x', 0.05], ['mz', 0.012], ['k1x', -0.05], ['gx', -0.03], ['gz', 0.05], ['Lbg', -0.12], ['Pbg', -0.12]], buja: 1.35, biodra: 1.3 },
+  skulona: { o: [['k2x', 0.12], ['sx', 0.12], ['gx', -0.13], ['Lbg', 0.5], ['Pbg', 0.5], ['Lbp', 0.6], ['Pbp', 0.6], ['my', -0.01]], buja: 0.5, biodra: 0.6 },
+  zmeczona: { o: [['k1x', 0.03], ['k2x', 0.14], ['sx', 0.17], ['gx', -0.03], ['gz', 0.04], ['Lbg', -0.4], ['Pbg', -0.4], ['Lbp', 0.25], ['Pbp', 0.25], ['my', -0.012]], buja: 1.15, biodra: 1 },
+  sztywna: { o: [['k1x', -0.02], ['k2x', -0.05], ['sx', -0.04], ['gx', 0.04], ['Lbp', -0.2], ['Pbp', -0.2]], buja: 0.3, biodra: 0.4 },
+  zalotna: { o: [['k1x', -0.03], ['k2x', -0.05], ['gx', 0.03], ['gz', 0.07], ['gy', 0.1], ['Lbp', -0.25], ['Pbp', -0.25]], buja: 1.5, biodra: 1.9 },
+};
 /** Postawa wspólna: wiek, brzuch, oddech, a przy zdenerwowaniu skulone barki i ręce przy piersi. */
 function postawa(p: Poza, c: Ctx) {
   const od = Math.sin(c.t * mie(1.55, 3.6, c.nerw)), n = c.nerw; p.k1x = 0.015 + 0.1 * c.wiek * c.wiek + (c.m.sylw === 'g' ? -0.07 : 0) + 0.06 * n; p.k2x = 0.03 + 0.13 * c.wiek * c.wiek + 0.02 * od + 0.12 * n; p.sx = 0.04 + 0.16 * c.wiek * c.wiek + 0.1 * n; p.gx = -0.05 - 0.2 * c.wiek * c.wiek - 0.12 * n; p.Lbg = p.Pbg = 0.05 * od + 0.55 * n - 0.1; p.Lbp = p.Pbp = 0.1 + 0.5 * n; p.my = -0.004 - 0.035 * n - 0.012 * c.wiek; p.drg = 0.9 * gl(0.45, 1, c.lek);
+  if (c.post) { const P = POSTAWY[c.post], w = 1 - 0.75 * n; for (const [k, v] of P.o) p[k] += v * w; if (c.post === 'zmeczona') { p.pow -= 0.13 * w; p.brg -= 0.12 * w; } }
 }
 /** Ręce skrzyżowane kurczowo przy piersi albo ściskające siebie nawzajem. */
-function kurczowo(p: Poza, c: Ctx, w: number) {
+export function kurczowo(p: Poza, c: Ctx, w: number) {
   if (w <= 0) return; const z = c.m.brzuch * 1.15 + 0.12, L = c.pkt(-0.015, c.m.kr2[1] + 0.03 + 0.012 * Math.sin(c.t * 2.3), z + 0.02), P = c.pkt(-0.02, c.m.kr2[1] - 0.02 + 0.012 * Math.sin(c.t * 2.3 + 1), z);
   for (const [k, v] of [['Lx', L[0]], ['Ly', L[1]], ['Lz', L[2]], ['Px', P[0]], ['Py', P[1]], ['Pz', P[2]], ['Lfx', -0.75], ['Lfy', 0.7], ['Lfz', 0.1], ['Pfx', -0.8], ['Pfy', 0.55], ['Pfz', 0.2], ['Ldx', -0.3], ['Ldy', -0.2], ['Ldz', -0.9], ['Pdx', -0.3], ['Pdy', -0.2], ['Pdz', -0.9], ['Lzw', 0.75], ['Pzw', 0.8], ['Lex', 0.55], ['Ley', -0.8], ['Lez', -0.3], ['Pex', 0.55], ['Pey', -0.8], ['Pez', -0.3]] as const) p[k] += (v - p[k]) * w;
 }
-/** Prawa ręka trzyma rzecz przed sobą. */
-export function trzymaj(p: Poza, c: Ctx, w: number) { if (w <= 0) return; const q = c.pkt(c.m.bark[0] * 0.9, c.m.kr2[1] - 0.09 + 0.01 * Math.sin(c.t * 1.6), c.m.brzuch + 0.2); p.Px += (q[0] - p.Px) * w; p.Py += (q[1] - p.Py) * w; p.Pz += (q[2] - p.Pz) * w; p.Pex += (0.5 - p.Pex) * w; p.Pey += (-0.8 - p.Pey) * w; p.Pez += (-0.6 - p.Pez) * w; p.Pfx += (-0.45 - p.Pfx) * w; p.Pfy += (0.2 - p.Pfy) * w; p.Pfz += (0.9 - p.Pfz) * w; p.Pdx += (-0.55 - p.Pdx) * w; p.Pdy += (0.75 - p.Pdy) * w; p.Pdz += (-0.2 - p.Pdz) * w; p.Pzw += (0.62 - p.Pzw) * w; }
+/** Wynik `chwyc`: dłoń względem barku, palce, wnętrze. Tablice są wspólne, więc od razu trzeba je przepisać do pozy. */
+const CH = { q: [0, 0, 0], f: [0, 0, 0], w: [0, 0, 0] };
+/**
+ * Pięść zaciśnięta na trzonku: kciuk (oś +Z rzeczy) celuje w B, palce mniej więcej w F, a punkt T rzeczy (układ dłoni) trafia w punkt M ciała.
+ */
+export function chwyc(p: Poza, s: 'L' | 'P', c: Ctx, M: readonly number[], B: readonly number[], F: readonly number[], lok: readonly number[] | null, zw: number, T: readonly number[] = NIC) {
+  const lb = Math.hypot(B[0], B[1], B[2]), b0 = B[0] / lb, b1 = B[1] / lb, b2 = B[2] / lb, d = F[0] * b0 + F[1] * b1 + F[2] * b2; let f0 = F[0] - d * b0, f1 = F[1] - d * b1, f2 = F[2] - d * b2; const lf = Math.hypot(f0, f1, f2) || 1; f0 /= lf; f1 /= lf; f2 /= lf;
+  const w0 = f1 * b2 - f2 * b1, w1 = f2 * b0 - f0 * b2, w2 = f0 * b1 - f1 * b0, x = 0.026 + T[0], y = 0.085 - T[1], z = 0.004 + T[2], q = c.pkt(M[0] - w0 * x - f0 * y - b0 * z, M[1] - w1 * x - f1 * y - b1 * z, M[2] - w2 * x - f2 * y - b2 * z);
+  CH.q[0] = q[0]; CH.q[1] = q[1]; CH.q[2] = q[2]; CH.f[0] = f0; CH.f[1] = f1; CH.f[2] = f2; CH.w[0] = w0; CH.w[1] = w1; CH.w[2] = w2; reka(p, s, CH.q, lok, CH.f, CH.w, zw);
+}
+const NIC = [0, 0, 0] as const, TR = nowa(), LP = [0.6, -0.8, -0.5] as const;
+/** Prawa ręka niesie rzecz: każdą tak, jak się ją naprawdę nosi. */
+export function trzymaj(p: Poza, c: Ctx, w: number) {
+  if (w <= 0) return; const m = c.m, od = 0.01 * Math.sin(c.t * 1.6), x = m.bark[0];
+  switch (c.chwyt) {
+    case 'przod': { const q = c.pkt(x * 0.9, m.kr2[1] - 0.09 + od, m.brzuch + 0.2); TR.Px = q[0]; TR.Py = q[1]; TR.Pz = q[2]; TR.Pex = 0.5; TR.Pey = -0.8; TR.Pez = -0.6; TR.Pfx = -0.45; TR.Pfy = 0.2; TR.Pfz = 0.9; TR.Pdx = -0.55; TR.Pdy = 0.75; TR.Pdz = -0.2; TR.Pzw = 0.62; break; }
+    case 'uchwyt': chwyc(TR, 'P', c, [x * 0.86, m.kr2[1] - 0.06 + od, m.brzuch + 0.2], [0.06, 1, 0.3], [-0.75, 0, 0.6], LP, 0.92); break;
+    case 'bok': { const l = luz(c) + 0.05, k = 0.02 * Math.sin(c.t * 1.1 + c.c2); TR.Px = l; TR.Pz = 0.08 + p.Pz * 0.35 + k; TR.Py = -Math.sqrt(Math.max(0.05, 0.955 - l * l - TR.Pz * TR.Pz)); TR.Pex = 0.35; TR.Pey = -0.1; TR.Pez = -1; TR.Pfx = 0.02; TR.Pfy = -1; TR.Pfz = -0.12; TR.Pdx = -1; TR.Pdy = 0; TR.Pdz = -0.05; TR.Pzw = 0.95; break; }
+    case 'ramie': if (c.co === 'kamera') chwyc(TR, 'P', c, [x * 0.92, m.szy[1] + 0.02, -0.02], [0, 1, 0.06], [-0.12, 0.05, 1], [0.8, -0.9, 0.1], 0.6, [0.03, 0.2, 0.05]); else if (c.co === 'parawan') chwyc(TR, 'P', c, [x * 1.02, m.szy[1] + 0.045, -0.03], [0.1, 0.42, -0.9], [-0.35, 0.6, 0.3], LP, 0.75, [0.03, 0.03, 0.14]); else chwyc(TR, 'P', c, [x * 0.95, m.szy[1] + 0.035, -0.02], [0.1, 0.74, -0.72], [-0.7, 0.1, 0.5], LP, 0.95, [0.024, -0.01, 0.27]); break;
+    case 'laska': chwyc(TR, 'P', c, [x + 0.09, KIJ + 0.012, 0.17], [0.05, 1, 0.12], [-0.45, -0.25, 0.85], [0.5, -0.5, -0.9], 0.85); break;
+  }
+  for (const k of REKA_P) if (k !== 'Pbg' && k !== 'Pbp' && k !== 'Pgl') p[k] += (TR[k] - p[k]) * w;
+}
 
 export const stoi: Stan = (p, c) => {
-  postawa(p, c); const n = c.nerw, ws = Math.tanh(2.6 * Math.sin(c.t * (0.33 + 0.06 * c.c1) + c.c2 * 3)) * (1 - 0.55 * n), dr = Math.sin(c.t * 0.9 + c.c3 * 4), l = luz(c);
-  p.mx = 0.036 * ws; p.my -= 0.012 * Math.abs(ws); p.mrz = 0.05 * ws * (c.kob ? 1.35 : 1); p.k1z = -0.036 * ws; p.k2z = -0.028 * ws + 0.01 * dr; p.mry = -0.07 * ws; p.k2y = 0.05 * ws + 0.03 * dr; p.gz = 0.04 * c.c1 + 0.03 * dr;
+  postawa(p, c); const n = c.nerw, B = c.post ? POSTAWY[c.post] : null, ws = (B ? mie(B.buja, 1, n) : 1) * Math.tanh(2.6 * Math.sin(c.t * (0.33 + 0.06 * c.c1) + c.c2 * 3)) * (1 - 0.55 * n), dr = Math.sin(c.t * 0.9 + c.c3 * 4), l = luz(c);
+  p.mx = 0.036 * ws; p.my -= 0.012 * Math.abs(ws); p.mrz = 0.05 * ws * (c.kob ? 1.35 : 1) * (B ? mie(B.biodra, 1, n) / Math.max(0.6, B.buja) : 1); p.k1z = -0.036 * ws; p.k2z = -0.028 * ws + 0.01 * dr; p.mry = -0.07 * ws; p.k2y = 0.05 * ws + 0.03 * dr; p.gz += 0.04 * c.c1 + 0.03 * dr;
   const w = 0.012 + 0.02 * (c.kob ? 0 : 1); p.Lsx = p.Psx = w; const wl = gl(0.1, 1, -ws), wp = gl(0.1, 1, ws); p.Lsz = 0.055 * wl; p.Psz = 0.055 * wp; p.Lsk = 0.18 + 0.2 * wl; p.Psk = 0.18 + 0.2 * wp; p.Lko = 0.15 + 0.2 * wl; p.Pko = 0.15 + 0.2 * wp;
   reka(p, 'L', zwis(l + 0.012 * dr, 0.1 + 0.02 * dr), LOK, [-0.04, -1, 0.16], [-0.92, 0, -0.3], 0.26 + 0.05 * dr); reka(p, 'P', zwis(l - 0.012 * dr, 0.09 - 0.02 * dr), LOK, [-0.04, -1, 0.16], [-0.92, 0, -0.3], 0.3 - 0.05 * dr);
   if (c.rzecz) trzymaj(p, c, 0.96 * (1 - n)); kurczowo(p, c, gl(0.28, 0.8, n)); if (n > 0.3) { p.gy = 0.4 * gl(0.3, 0.8, n) * Math.tanh(3 * szum(c.t * 1.1 + c.c1 * 9)); p.Lsk = p.Psk = mie(p.Lsk, -0.02, gl(0.4, 0.9, n)); p.Lsx = p.Psx = mie(w, -0.025, gl(0.4, 0.9, n)); p.Lko = p.Pko = mie(0.15, -0.15, gl(0.4, 0.9, n)); }
@@ -50,7 +84,7 @@ function krok(p: Poza, s: 'L' | 'P', c: Ctx, f0: number, duty: number, dl: numbe
 export const idzie: Stan = (p, c) => {
   postawa(p, c); const n = c.nerw, fi = c.f * PI2, co = Math.cos(fi), si = Math.sin(fi), pod = Math.cos(2 * fi - 0.7), dl = dlugosc(c, false), am = (0.8 + 0.25 * c.c1) * (1 - 0.55 * n) * kl(c.v / 1.1, 0.35, 1.15) * (1 - 0.35 * c.wiek), l = luz(c);
   krok(p, 'L', c, c.f, 0.6, dl, 0.075 - 0.03 * c.wiek + 0.03 * n, 0, 0.018 + (c.kob ? 0.014 : 0)); krok(p, 'P', c, c.f + 0.5, 0.6, dl, 0.075 - 0.03 * c.wiek + 0.03 * n, 0, 0.018 + (c.kob ? 0.014 : 0));
-  p.my += 0.002 - 0.02 * pod * am; p.mx = 0.024 * si; p.mrz = 0.05 * si * (c.kob ? 1.5 : 1); p.mry = -0.13 * co * am; p.mrx = 0.02; p.k1z = -0.035 * si; p.k1x += 0.035 + 0.02 * c.v; p.k2y = 0.21 * co * am; p.k2z = -0.02 * si; p.k2x += 0.02 * pod; p.sy = -0.07 * co * am; p.gx += 0.015 * pod; p.gz = 0.02 * si + 0.03 * c.c1;
+  p.my += 0.002 - 0.02 * pod * am; p.mx = 0.024 * si; p.mrz = 0.05 * si * (c.kob ? 1.5 : 1) * (c.post ? mie(POSTAWY[c.post].biodra, 1, n) : 1); p.mry = -0.13 * co * am; p.mrx = 0.02; p.k1z = -0.035 * si; p.k1x += 0.035 + 0.02 * c.v; p.k2y = 0.21 * co * am; p.k2z = -0.02 * si; p.k2x += 0.02 * pod; p.sy = -0.07 * co * am; p.gx += 0.015 * pod; p.gz += 0.02 * si + 0.03 * c.c1;
   const rl = -Math.cos(fi - 0.25), rp = -rl, w = (r: number) => 0.1 + (r > 0 ? 0.44 : 0.36) * r * am, dz = (r: number) => 0.98 - 0.05 * kl(r) * am; reka(p, 'L', zwis(l, w(rl), dz(rl)), [0.4, -0.15, -1], [-0.06, -1, 0.15 + 0.5 * rl * am], [-0.95, 0, -0.2], 0.34); reka(p, 'P', zwis(l, w(rp), dz(rp)), [0.4, -0.15, -1], [-0.06, -1, 0.15 + 0.5 * rp * am], [-0.95, 0, -0.2], 0.34);
   if (c.rzecz) { trzymaj(p, c, 0.92 * (1 - n)); p.Py += 0.012 * pod; }
   // chód nerwowy: skulony, na ugiętych nogach, co chwilę ogląda się za siebie
@@ -125,4 +159,21 @@ export const siedzi: Stan = (p, c) => {
 export const okadza: Stan = (p, c) => {
   postawa(p, c); const w = c.czas.kadz ?? 0, co = Math.cos(w), t = c.t; p.k1x = 0.03; p.k2x = -0.03 + 0.03 * co; p.k2y = 0.16 + 0.12 * Math.sin(w * 0.5); p.sx = 0; p.gx = -0.06; p.Lbg = 0.4; p.Pbg = 0.25; p.mz = 0.03 * Math.sin(w); p.my = -0.02; p.drg = 0.1 + 0.3 * c.lek; p.mry = -0.1;
   noga(p, 'L', 0.03, 0, 0.17, 0, 0, 1); noga(p, 'P', 0.03, 0, -0.12, 0, 0, 1); p.Psk = 0.4; reka(p, 'P', [0.02 + 0.03 * co, -0.12 + 0.05 * co, 0.74 + 0.12 * Math.sin(w)], [0.7, -0.8, -0.2], [-0.3, -0.35, 0.9], [-0.35, -0.9, -0.2], 0.85); reka(p, 'L', [0.34, 0.12 + 0.04 * Math.sin(t * 1.7), 0.62 + 0.03 * Math.sin(t * 2.3)], [0.8, -0.8, -0.2], [-0.12, 1, 0.12], [-0.1, 0, 1], 0.12);
+};
+
+/** Zamiana w kamień: ostatni odruch, w którym ciało już zostaje. Cztery odmiany, żeby posągi się nie powtarzały. */
+export const kamienieje: Stan = (p, c) => {
+  postawa(p, c); const w = gl(0, 0.24, c.czas.kam), k = c.posag, z = c.c2 > 0 ? 1 : -1; p.patrz = 0.5; p.Lbg = p.Pbg = 0.7 * w; p.gz = 0.08 * c.c1; p.pow = 1.25; p.brg = 1; p.brk = 0.9; p.zr = 1;
+  if (k === 0) { // zasłania się ramieniem, druga ręka odpycha
+    p.my = -0.09 * w; p.mz = -0.07 * w; p.k1x = -0.12 * w; p.k2x = -0.14 * w; p.k2y = -0.24 * w; p.gx = 0.14 * w; p.gy = 0.24 * w; noga(p, 'L', 0.03, 0, 0.15 * w, 0, 0, 1); noga(p, 'P', 0.07, 0, -0.2 * w, 0.15 * w, 0.15 * w, 1); p.Lko = p.Pko = 0.45; p.Psk = 0.5;
+    reka(p, 'P', [0.1, 0.62 * w - 0.6 * (1 - w), 0.42], [1, 0.3, 0.1], [-0.88, 0.45, 0.05], [-0.1, 0.05, 1], 0.12); reka(p, 'L', [0.3, -0.2 * w - 0.6 * (1 - w), 0.8], [0.8, -0.7, -0.2], [0.12, 0.85, 0.45], [0, -0.4, 0.9], 0.02);
+  } else if (k === 1) { // już ucieka: wykrok, dłonie jeszcze w pędzie, głowa za siebie
+    p.my = -0.1 * w; p.mz = 0.05 * w; p.mrx = 0.12 * w; p.k1x = 0.14 * w; p.k2y = 0.38 * z * w; p.gy = -0.6 * z * w; p.sy = -0.35 * z * w; p.gx = -0.08; noga(p, 'L', 0.02, 0, 0.3 * w * z, z < 0 ? 0.75 * w : 0, z < 0 ? 0.7 * w : 0, 1); noga(p, 'P', 0.02, 0, -0.3 * w * z, z > 0 ? 0.75 * w : 0, z > 0 ? 0.7 * w : 0, 1); if (z > 0) p.Psy = 0.05 * w; else p.Lsy = 0.05 * w;
+    for (const q of ['L', 'P'] as const) { const r = (q === 'L' ? -1 : 1) * z * w; reka(p, q, [0.2, -0.36 + 0.24 * r, 0.16 + 0.52 * r], [0.6, -0.5, -1], [-0.1, 0.35 + 0.4 * r, 0.9], [-0.9, -0.1, 0.3], 0.15); }
+  } else if (k === 2) { // odchylony, obie dłonie przed twarzą
+    p.my = -0.13 * w; p.mz = -0.1 * w; p.mrx = -0.06 * w; p.k1x = -0.14 * w; p.k2x = -0.12 * w; p.gx = 0.2 * w; noga(p, 'L', 0.08 * w, 0, 0.1 * w, 0, 0, 1); noga(p, 'P', 0.08 * w, 0, -0.12 * w, 0.2 * w, 0.2 * w, 1); p.Lko = p.Pko = 0.6; p.Lsk = p.Psk = 0.4;
+    reka(p, 'L', [0.36, 0.2 * w - 0.5 * (1 - w), 0.6], [1, -0.4, -0.1], [0.12, 0.95, 0.15], [-0.15, -0.1, 1], 0.03); reka(p, 'P', [0.3, -0.12 * w - 0.5 * (1 - w), 0.72], [1, -0.5, -0.1], [0.15, 0.9, 0.35], [-0.05, -0.3, 1], 0.03);
+  } else { // dłonie na policzkach, kolana do środka
+    p.my = -0.08 * w; p.k1x = 0.1 * w; p.k2x = 0.08 * w; p.sx = 0.05; p.gx = -0.12 * w; const g = c.m.glo, q = c.pkt(0.135, g[1] + 0.02, g[2] + 0.075); p.Lgl = p.Pgl = w; for (const h of ['L', 'P'] as const) reka(p, h, [q[0], mie(-0.6, q[1], w), q[2]], [0.9, -0.8, 0.1], [-0.12, 0.98, 0.1], [-0.95, 0, -0.2], 0.12); noga(p, 'L', -0.01, 0, 0.05 * w, 0, 0, 1); noga(p, 'P', 0, 0, -0.07 * w, 0.12 * w, 0.1 * w, 1); p.Lko = p.Pko = -0.35 * w; p.Lsk = p.Psk = -0.1;
+  }
 };

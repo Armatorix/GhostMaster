@@ -14,7 +14,7 @@ import { buildProp } from '../world/props/index.ts';
 import { Z, hashStr, lampSpots, roomBox3, wx, wy } from '../world/units.ts';
 import type { World } from '../world/world.ts';
 
-export { eyeArt, featherArt, roosterArt } from './ink.ts';
+export { eyeArt, featherArt, lidArt, roosterArt } from './ink.ts';
 /** Kolor fluxu demona: jedyny nasycony kolor w interfejsie, zawsze przy swoim właścicielu. */
 export const fluxOf = (id: DemonId) => SPECS[id].flux;
 
@@ -22,7 +22,7 @@ export const fluxOf = (id: DemonId) => SPECS[id].flux;
 
 type Scare = 0 | 1 | 2;
 /** Poprawki kadru: obrót i wysokość kamery w radianach, przesunięcie w górę i skala względem wysokości głowy. */
-const POSE: Partial<Record<DemonId, { yaw?: number; pitch?: number; dy?: number; zoom?: number }>> = { utopiec: { yaw: -0.27, pitch: 0.12, dy: -0.3, zoom: 0.92 }, planetnik: { yaw: 0.3, pitch: -0.3, dy: -0.12, zoom: 0.92 }, klobuk: { yaw: 0.35, dy: -0.3, zoom: 0.7 }, bebok: { dy: -0.2, zoom: 1.12 }, ognik: { zoom: 0.85 }, mamuna: { zoom: 0.86 } };
+const POSE: Partial<Record<DemonId, { yaw?: number; pitch?: number; dy?: number; zoom?: number }>> = { utopiec: { yaw: -0.27, pitch: 0.12, dy: -0.3, zoom: 0.92 }, planetnik: { yaw: 0.3, pitch: -0.3, dy: -0.12, zoom: 0.92 }, klobuk: { yaw: 0.35, dy: -0.3, zoom: 0.7 }, bebok: { dy: -0.2, zoom: 1.12 }, ognik: { zoom: 0.85 }, mamuna: { zoom: 0.86 }, marzanna: { yaw: 0.2, pitch: 0.02, dy: -0.4, zoom: 1 }, bazyliszek: { yaw: 0.34, pitch: 0.04, dy: -0.16, zoom: 0.7 }, boruta: { yaw: 0.26, pitch: -0.04, dy: -0.22, zoom: 1 }, leszy: { yaw: 0.26, pitch: -0.02, dy: -0.42, zoom: 0.84 } };
 interface Lens { post: Post; depth: Texture | null; res: Vector2; out: WebGLRenderTarget; buf: Uint8Array; w: number; h: number }
 /** Wspólny renderer gry, osobna scena i małe bufory. Ten sam zestaw świateł co w grze, więc shadery nie kompilują się drugi raz. */
 class Darkroom {
@@ -93,7 +93,7 @@ function shot(key: string, rank: number, run: (d: Darkroom) => Promise<HTMLCanva
 /** Odbitka na ekran: najpierw ciemne kółko (CSS), a gdy portret się wywoła, sam wskakuje na miejsce. */
 function print(s: Shot, w: number, h: number, cls: string) { const d = Math.min(2, devicePixelRatio || 1), t = document.createElement('canvas'); t.width = Math.round(w * d); t.height = Math.round(h * d); t.style.width = `${w}px`; t.style.height = `${h}px`; t.className = `art ${cls}`; t.setAttribute('aria-hidden', 'true'); if (s.cv) paint(t, s.cv); else if (!s.dead) s.wait.add(t); return t; }
 
-const demonShot = (id: DemonId, rank: number) => shot(`demon:${id}`, rank, d => d.demon(id)), personShot = (p: PersonDef, sc: Scare, rank: number) => shot(`person:${p.id}:${p.name}:${sc}`, rank, d => d.person(p, sc)), houseShot = (lv: LevelDef, rank: number) => shot(`house:${lv.id}`, rank, d => d.house(lv));
+const demonShot = (id: DemonId, rank: number) => shot(`demon:${id}`, rank, d => d.demon(id)), personShot = (p: PersonDef, sc: Scare, rank: number) => shot(`person:${p.id}:${sc}`, rank, d => d.person(p, sc)), houseShot = (lv: LevelDef, rank: number) => shot(`house:${lv.id}`, rank, d => d.house(lv));
 export const demonArt = (id: DemonId, px: number) => print(demonShot(id, 0), px, px, 'spook');
 export const personArt = (p: PersonDef, px: number, scare: Scare = 0) => print(personShot(p, scare, 1), px, px, 'bust');
 export const houseArt = (lv: LevelDef) => { const t = print(houseShot(lv, 2), THUMB[0] / 2, THUMB[1] / 2, 'thumb'); t.style.width = t.style.height = ''; return t; };

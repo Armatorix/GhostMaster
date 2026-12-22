@@ -1,5 +1,5 @@
 /**
- * Uruchamia całą grę bez serwera i robi zrzuty: node tools/play.mjs <wynik.png> [--level 0] [--team bebok,utopiec] [--size 1440x860] [--t 6] [--cast 0|1|2|3] [--at 0.35] [--yaw 0] [--zoom 1] [--sel]
+ * Uruchamia całą grę bez serwera i robi zrzuty: node tools/play.mjs <wynik.png> [--level 0|blok] [--team bebok,utopiec] [--size 1440x860] [--t 6] [--cast 0|1|2|3] [--at 0.35] [--yaw 0] [--zoom 1] [--sel]
  * --t: ile sekund gry minie przed zrzutem, --cast: moc pierwszego demona rzucona na końcu, --at: ile sekund po rzuceniu zrobić zrzut. Wypisuje błędy strony i czas klatki.
  */
 import { build } from 'esbuild';
@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const raw = process.argv.slice(2), opt = (k, d) => { const i = raw.indexOf(`--${k}`); return i < 0 ? d : raw.splice(i, 2)[1]; }, flag = k => { const i = raw.indexOf(`--${k}`); return i < 0 ? false : (raw.splice(i, 1), true); };
-const o = { level: +opt('level', 0), team: opt('team', 'bebok,utopiec').split(','), size: opt('size', '1440x860').split('x').map(Number), t: +opt('t', 6), cast: opt('cast', null), at: +opt('at', 0.35), yaw: +opt('yaw', 0), zoom: +opt('zoom', 1), sel: flag('sel') }, out = raw[0], root = join(import.meta.dirname, '..');
+/** Poziom po numerze albo po id (np. blok). */
+const nr = async v => (/^\d+$/.test(v) ? +v : (await import('../src/data/levels.ts')).LEVELS.findIndex(l => l.id === v));
+const o = { level: await nr(opt('level', '0')), team: opt('team', 'bebok,utopiec').split(','), size: opt('size', '1440x860').split('x').map(Number), t: +opt('t', 6), cast: opt('cast', null), at: +opt('at', 0.35), yaw: +opt('yaw', 0), zoom: +opt('zoom', 1), sel: flag('sel') }, out = raw[0], root = join(import.meta.dirname, '..');
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 const res = await build({ entryPoints: [join(root, 'src/main.ts')], bundle: true, write: false, outdir: 'x', format: 'iife', target: 'es2022', loader: { '.bin': 'binary', '.woff2': 'dataurl' }, logLevel: 'error' }), pick = e => res.outputFiles.find(f => f.path.endsWith(e))?.text ?? '';
 const dir = await mkdtemp(join(tmpdir(), 'licho-')), page = join(dir, 'i.html'); await writeFile(page, (await readFile(join(root, 'src/index.html'), 'utf8')).replace('/*STYLE*/', () => pick('.css')).replace('/*SCRIPT*/', () => pick('.js').replaceAll('</script', '<\\/script')));

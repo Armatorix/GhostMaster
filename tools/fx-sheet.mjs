@@ -14,7 +14,7 @@ import { DEMONS } from '../src/data/demons.ts';
 const raw = process.argv.slice(2), opt = (k, d) => { const i = raw.indexOf(`--${k}`); return i < 0 ? d : raw.splice(i, 2)[1]; }, flag = k => { const i = raw.indexOf(`--${k}`); return i < 0 ? false : (raw.splice(i, 1), true); };
 const o = { at: opt('at', '0.1,0.25,0.5,1,1.8,3').split(',').map(Number), view: opt('view', 'room'), level: opt('level', null), room: opt('room', null), people: +opt('people', 2), calm: flag('calm'), pause: opt('pause', null), tile: opt('tile', '520x340').split('x').map(Number), cols: +opt('cols', 3), scale: +opt('scale', 2) }, [out, list] = raw, root = join(import.meta.dirname, '..');
 /** Domyślna scena demona: poziom i pokój, w którym ma siedlisko. */
-const SPOT = { bebok: [0, 'izba'], utopiec: [0, 'kuchnia'], ognik: [0, 'izba'], klobuk: [0, 'izba'], zmora: [0, 'pokoj1'], mamuna: [2, 'hol'], skarbnik: [2, 'apartament'], planetnik: [0, 'pokoj1'], strzyga: [0, 'pokoj1'] };
+const SPOT = { bebok: [0, 'izba'], utopiec: [0, 'kuchnia'], ognik: [0, 'izba'], klobuk: [0, 'izba'], zmora: [0, 'pokoj1'], mamuna: [2, 'hol'], skarbnik: [2, 'apartament'], planetnik: [0, 'pokoj1'], strzyga: [0, 'pokoj1'], marzanna: [1, 'sala'], bazyliszek: [7, 'salon'], boruta: [5, 'salon'], leszy: [13, 'salon'] };
 const find = fx => { for (const d of Object.values(DEMONS)) { const i = d.powers.findIndex(p => p.fx === fx); if (i >= 0) return { demon: d.id, i, fx, scope: d.powers[i].scope, tier: d.powers[i].tier }; } throw new Error(`nie ma mocy ${fx}`); };
 const jobs = (list === 'all' ? Object.values(DEMONS).flatMap(d => d.powers.map(p => p.fx)) : list.split(',')).map(j => j.split('+').map(find));
 

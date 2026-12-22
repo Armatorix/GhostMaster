@@ -14,6 +14,7 @@ export interface PersonPose {
   act: 'stand' | 'look' | 'startled' | 'search' | 'sleep' | 'sit' | 'ritual' | 'stairs';
   /** Sekundy od ostatniego przestraszenia i jego siła 0..1. */ since: number; jolt: number;
   /** Na co patrzy (demon, źródło hałasu, drzwi). */ look: Vector3;
+  /** Zamieniony w kamień: zastyga w ostatniej pozie i szarzeje. */ stone?: boolean;
 }
 export interface PersonRig { obj: Group; /** Wysokość głowy nad stopami w m. */ height: number; /** Czubek głowy w świecie (dymek, paski). */ head(out: Vector3): Vector3; update(dt: number, t: number, p: PersonPose): void; dispose(): void }
 

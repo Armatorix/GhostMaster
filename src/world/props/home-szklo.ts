@@ -10,9 +10,9 @@ const SEG = /* glsl */`float m_seg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; retu
 /* postać: głowa, szyja, ramiona. 1 w środku, miękki brzeg s */
 float m_post(vec2 p, float s){ float g = length(p*vec2(1.18, .9) - vec2(0., .03)) - .1, r = length(max(abs(p - vec2(0., -.52)) - vec2(.13, .27), 0.)) - .1; float k = clamp(.5 + .5*(r - g)/.09, 0., 1.); return smoothstep(s, -s, mix(r, g, k) - .09*k*(1.-k)); }`;
 /** Osobna tafla z własnym obrazem (noc za szybą, odbicie). Uniformy uH i uFx dzieli z meblem. */
-function tafla(k: Mebel, cell: Cell, key: string, w: number, h: number, x: number, y: number, z: number, pars: string, color: string, emit: string) { const u: Record<string, IUniform> = { uH: k.u.uH, uFx: k.u.uFx }, m = new Mesh(new PlaneGeometry(w, h), mat(cell, { color: '#0a0d10', rough: 0.16, grime: 0, extra: { key, uniforms: u, vertPars: 'varying vec2 vP;', vert: 'vP = position.xy;', fragPars: `varying vec2 vP; uniform vec4 uH; uniform vec3 uFx;\n${SEG}\n${pars}`, fragColor: color, fragEmit: emit } })); m.position.set(x, y, z); m.receiveShadow = true; k.obj.add(m); return m; }
+export function tafla(k: Mebel, cell: Cell, key: string, w: number, h: number, x: number, y: number, z: number, pars: string, color: string, emit: string) { const u: Record<string, IUniform> = { uH: k.u.uH, uFx: k.u.uFx }, m = new Mesh(new PlaneGeometry(w, h), mat(cell, { color: '#0a0d10', rough: 0.16, grime: 0, extra: { key, uniforms: u, vertPars: 'varying vec2 vP;', vert: 'vP = position.xy;', fragPars: `varying vec2 vP; uniform vec4 uH; uniform vec3 uFx;\n${SEG}\n${pars}`, fragColor: color, fragEmit: emit } })); m.position.set(x, y, z); m.receiveShadow = true; k.obj.add(m); return m; }
 
-const NOC = /* glsl */`
+export const NOC = /* glsl */`
   vec3 mV = normalize(vLw - cameraPosition); vec2 mO = mV.xy/max(.25, -mV.z); float seed = floor(vLw.x*.31)*7.3; float fl = uH.y*step(.62, l_noise(vec3(lTime*9., seed, 2.)));
   vec2 q0 = vP + mO*.55, q1 = vP + mO*.3, q2 = vP + mO*.1; float chm = l_fbm(vec3(q0*2.1 + vec2(lTime*.018, 0.), seed)); vec2 mk = q0 - vec2(.2, .3); float kd = length(mk), kr = smoothstep(.135, .128, kd);
   vec3 c = mix(vec3(.035,.06,.105), vec3(.008,.014,.032), smoothstep(-.5, .75, vP.y)); c += vec3(.16,.22,.32)*exp(-kd*4.2)*(.55 + .7*chm); c = mix(c, vec3(1.25,1.32,1.3)*(.72 + .35*l_noise(vec3(mk*17., 3.))), kr*smoothstep(.72, .4, chm)); c += vec3(.08,.11,.16)*smoothstep(.45, .8, chm)*exp(-kd*1.6); c += fl*vec3(.5,.62,.9);
@@ -46,7 +46,7 @@ export const okno: Maker = (cell, seed) => {
   }, { live: true });
 };
 
-const LUSTRO = /* glsl */`
+export const LUSTRO = /* glsl */`
   vec2 p = vP; float cc = uH.y, fala = .012*uH.x + .05*cc; p += fala*vec2(sin(p.y*19. + lTime*3.1), sin(p.x*17. - lTime*2.7)); vec3 mV = normalize(vLw - cameraPosition), mN2 = normalize(vec3(p.x*.52 + (l_noise(vec3(vP*3.1, 2.)) - .5)*.09, p.y*.36 + (l_noise(vec3(vP*2.7, 7.)) - .5)*.07, 1.)), mR2 = reflect(mV, mN2);
   /* zmyślony pokój: promień odbity trafia w pudełko pokoju, z przodu stoi ściana, której naprawdę nie ma */
   vec3 lo = max(lLo, vec3(-60.)), hi = min(lHi, vec3(60.)); hi.z += .4; vec3 t3 = max((lo - vLw)/mR2, (hi - vLw)/mR2); float tt = min(t3.x, min(t3.y, t3.z)); vec3 h = vLw + mR2*tt, al = vec3(.2,.165,.11)*(.55 + .9*l_fbm(h*1.7)); float ot = 0.;

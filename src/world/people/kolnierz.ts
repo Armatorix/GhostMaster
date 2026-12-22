@@ -4,14 +4,16 @@ import { rura, type Kosci, type Skladacz, type V } from './skladacz.ts';
 
 const gl = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, lerp = (a: V, b: V, k: number): V => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** Krój kołnierza: gniazdo, długość rogu, rozstaw rogów, a dla rozcięcia V jego rozchylenie i spód (względem szyi). */
-interface Kroj { slot: number; rog: number; roz: number; wys?: number; szer?: number; v?: number; dol?: number; ton?: string; lam?: number }
-const KROJE: Partial<Record<Stroj, Kroj>> = {
+interface Kroj { slot: number; rog: number; roz: number; wys?: number; szer?: number; v?: number; dol?: number; ton?: string; lam?: number; /** Patki na rogach: gniazdo barwy. */ patka?: number }
+const KROJE: Partial<Record<Stroj, Kroj | Kroj[]>> = {
   koszula: { slot: 3, rog: 0.085, roz: 0.062, v: 0.5, dol: 0.095, ton: '#ffffff' }, bluzka: { slot: 3, rog: 0.09, roz: 0.075, v: 0.36, dol: 0.18, szer: 0.034 },
   garnitur: { slot: 8, rog: 0.062, roz: 0.045, v: 0.27, dol: 0.34, lam: 3 }, kitel: { slot: 8, rog: 0.062, roz: 0.05, v: 0.42, dol: 0.26, lam: 3 }, kamizelka: { slot: 8, rog: 0.066, roz: 0.05, v: 0.34, dol: 0.23, lam: 3 },
   kurtka: { slot: 3, rog: 0.1, roz: 0.085, wys: 0.036, szer: 0.045, v: 0.4, dol: 0.13, ton: '#e6e2da' },
+  mundur: { slot: 3, rog: 0.072, roz: 0.046, wys: 0.036, szer: 0.036, ton: '#f2efe8', patka: 9 }, kontusz: { slot: 8, rog: 0.066, roz: 0.052, wys: 0.034, szer: 0.03 },
+  skora: [{ slot: 8, rog: 0.075, roz: 0.05, v: 0.3, dol: 0.13 }, { slot: 3, rog: 0.125, roz: 0.1, wys: 0.03, szer: 0.058, ton: '#ded6ca' }],
 };
 /** Promień szyi z sylwetek rzeźbiarni. */
-const SZYJA: Record<Sylwetka, number> = { m: 0.053, k: 0.042, g: 0.068, gk: 0.053, c: 0.042 };
+export const SZYJA: Record<Sylwetka, number> = { m: 0.053, k: 0.042, g: 0.068, gk: 0.053, c: 0.042 };
 
 /** Rzut na tułów: najdalszy punkt powierzchni wzdłuż osi `os` (2 = przód, -2 = plecy, 1 = góra) dla pozostałych dwóch współrzędnych. */
 function rzutnik(geo: BufferGeometry[]) {
@@ -35,7 +37,15 @@ export function kolnierz(S: Skladacz, stroj: Stroj, sylw: Sylwetka, szy: V, k2: 
     S.bryla(rura([[-0.017, y + 0.006, z], [0, y, z + 0.012], [0.017, y - 0.004, z]], [0.012, 0.02, 0.012], [0.01, 0.015, 0.01], 8, 6), 'kreg2', { slot: 5, col: '#dcd8d4', gloss: 0.12, at });
     for (const [s, l] of [[1, 0.1], [-1, 0.078]]) { const p = (x: number, d: number): V => [x * s, y - d, Math.max(z - 0.05, rz(2, x * s, y - d) ?? 0) + 0.009]; S.bryla(rura([[0.004 * s, y - 0.006, z + 0.004], p(0.024, l * 0.5), p(0.043, l)], [0.01, 0.024, 0.02], [0.006, 0.006, 0.003], 7, 8), 'kreg2', { slot: 5, col: s > 0 ? '#ffffff' : '#e4e0dc', gloss: 0.12, at }); } return;
   }
-  const K = KROJE[stroj]; if (!K) return; const rz = rzutnik(geo), R = SZYJA[sylw] + 0.0105, zc = szy[2] - 0.006, y0 = szy[1], przod = (x: number, y: number) => rz(2, x, y) ?? zc + R, N = 12, wys = K.wys ?? 0.03, szer = K.szer ?? 0.03, at: V = [-k2[0], -k2[1], -k2[2]];
+  const kr = KROJE[stroj]; if (kr) for (const K of [kr].flat()) kroj(S, K, sylw, szy, k2, rzutnik(geo), yb);
+}
+/** Stójka: sztywny pierścień wokół szyi, z przodu lekko rozchylony. */
+export function stojka(S: Skladacz, sylw: Sylwetka, szy: V, k2: V, o: { slot: number; ton?: string; wys: number; szer?: number; gloss?: number }) {
+  const R = SZYJA[sylw] + (o.szer ?? 0.014), n = 18, pos: number[] = [], idx: number[] = []; for (let i = 0; i <= n; i++) { const a = Math.PI + 0.07 + ((Math.PI * 2 - 0.14) * i) / n + Math.PI, x = Math.sin(a), z = Math.cos(a), prz = gl(0.2, 1, z); for (const [r, y] of [[R + 0.006, -0.03], [R + 0.004, o.wys * (1 - 0.22 * prz)], [R - 0.001, o.wys * (1 - 0.22 * prz) + 0.002], [R - 0.004, -0.01]]) pos.push(x * r, szy[1] + y - 0.012 * prz, szy[2] - 0.004 + z * r + 0.012 * prz); if (i) for (let k = 0; k < 3; k++) { const e = (i - 1) * 4 + k; idx.push(e, e + 4, e + 1, e + 1, e + 4, e + 5); } }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); S.bryla(g, 'kreg2', { slot: o.slot, col: o.ton ?? '#ffffff', gloss: o.gloss ?? 0.15, ao: 0.95, at: [-k2[0], -k2[1], -k2[2]] });
+}
+function kroj(S: Skladacz, K: Kroj, sylw: Sylwetka, szy: V, k2: V, rz: ReturnType<typeof rzutnik>, yb?: number) {
+  const R = SZYJA[sylw] + 0.0105, zc = szy[2] - 0.006, y0 = szy[1], przod = (x: number, y: number) => rz(2, x, y) ?? zc + R, N = 12, wys = K.wys ?? 0.03, szer = K.szer ?? 0.03, at: V = [-k2[0], -k2[1], -k2[2]];
   /** Wypycha punkt nad tkaninę: w górę, a z przodu także do przodu. */
   const wynurz = (p: V, u: number, luz: number) => { const z = gl(0.4, 0.75, u); for (let i = 0; i < 12; i++) { const g = rz(1, p[0], p[2]), f = rz(2, p[0], p[1]); if (g === null || p[1] > g + luz || (f !== null && p[2] > f + luz)) return; p[1] += 0.0035 * (1 - 0.6 * z); p[2] += 0.004 * z; } };
   for (const s of [1, -1]) {
@@ -45,7 +55,8 @@ export function kolnierz(S: Skladacz, stroj: Stroj, sylw: Sylwetka, szy: V, k2: 
       const pod: V = [brzeg[0] - sx * 0.003, brzeg[1] + 0.004, brzeg[2] - cz * 0.003 - 0.004 * e]; for (const p of [wl, gora, sr, brzeg, pod]) pos.push(...p);
     }
     for (let i = 0; i < N; i++) for (let k = 0; k < 5; k++) { const a = i * 5 + k, b = i * 5 + ((k + 1) % 5), c = a + 5, d = b + 5; if (s < 0) idx.push(a, b, d, a, d, c); else idx.push(a, d, b, a, c, d); } const e = N * 5; for (let k = 1; k < 4; k++) s < 0 ? idx.push(e, e + k, e + k + 1) : idx.push(e, e + k + 1, e + k);
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); S.bryla(g, 'kreg2', { slot: K.slot, col: K.ton ?? '#ffffff', gloss: 0.15, ao: 0.95, at });
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); S.bryla(g, 'kreg2', { slot: K.slot, col: K.ton ?? '#ffffff', gloss: K.slot === 3 && K.rog > 0.12 ? 0.55 : 0.15, ao: 0.95, at });
+    if (K.patka) { const p: number[] = [], ix: number[] = [], W = 5, pt = (i: number, k: number): V => [pos[(i * 5 + k) * 3], pos[(i * 5 + k) * 3 + 1], pos[(i * 5 + k) * 3 + 2]]; for (let i = N - W + 1; i <= N; i++) { const a = lerp(pt(i, 1), pt(i, 2), 0.35), b = pt(i, 2), c = lerp(pt(i, 2), pt(i, 3), 0.88), t = (i - N + W - 1) / (W - 1); for (const q of [a, b, c]) p.push(q[0] - s * 0.003 * gl(0.7, 1, t), q[1] + 0.0025, q[2] + 0.0042); if (i > N - W + 1) for (let k = 0; k < 2; k++) { const e = (i - N + W - 2) * 3 + k; s < 0 ? ix.push(e, e + 1, e + 4, e, e + 4, e + 3) : ix.push(e, e + 4, e + 1, e, e + 3, e + 4); } } const h = new BufferGeometry(); h.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); h.setIndex(ix); h.computeVertexNormals(); S.bryla(h, 'kreg2', { slot: K.patka, col: '#ffffff', gloss: 0.3, ao: 0.95, at }); }
     if (K.v) { const yd = yb ?? y0 - K.dol!, h = y0 - 0.015 - yd, pts: V[] = []; for (let i = 0; i <= 5; i++) { const y = yd + (h * i) / 5 - 0.004, x = s * (K.v * Math.max(0, y - yd) + 0.002); pts.push([x, y, Math.max(przod(x, y), przod(x + s * 0.008, y)) + 0.001]); } S.bryla(rura(pts, [0.0062], [0.0042], 5, 9, [0, 0, 1]), 'kreg2', { slot: K.lam ?? K.slot, col: '#e2dfda', gloss: 0.15, ao: 0.95, at }); }
   }
 }

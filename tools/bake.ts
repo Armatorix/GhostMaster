@@ -1,6 +1,6 @@
 /** Wypala rzeźby do src/models/*.bin. Użycie: node tools/bake.ts [id …] [--draft] */
 import { deflateRawSync } from 'node:zlib';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { bake } from '../src/sculpt/mesh.ts';
@@ -10,6 +10,8 @@ const root = join(import.meta.dirname, '..'), args = process.argv.slice(2), draf
 mkdirSync(join(root, 'src/models'), { recursive: true });
 for (const dir of ['demons', 'people']) for (const f of readdirSync(join(root, 'src/sculpt', dir)).filter(f => f.endsWith('.ts') && !f.startsWith('_'))) {
   if (want.length && dir === 'demons' && !want.includes(f.slice(0, -3))) continue;
+  // rzeźba z własnym wypalaniem (redukcja siatki): sam plik pilnuje, co i jak zapisać
+  const own = join(root, 'src/sculpt', dir, f.slice(0, -3), '_wypal.ts'); if (existsSync(own)) { await import(pathToFileURL(own).href); continue; }
   const mod = await import(pathToFileURL(join(root, 'src/sculpt', dir, f)).href), list: Sculpt[] = mod.sculpts ?? (mod.sculpt ? [mod.sculpt] : []);
   for (const s of list) {
     if (want.length && !want.includes(s.id)) continue;

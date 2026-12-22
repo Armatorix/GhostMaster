@@ -1,5 +1,5 @@
 /**
- * Samouczek od ekranu tytułowego do ostatniej lekcji, samymi kliknięciami: node tools/ui-lesson.mjs <katalog> [--size 1440x860] [--touch]
+ * Samouczek od ekranu tytułowego do ostatniej lekcji, samymi kliknięciami: node tools/ui-lesson.mjs <katalog> [--size 1440x860] [--touch] [--lang pl|en]
  * Mysz albo dotyk (wtedy także przeciąganie jednym i obrót dwoma palcami). Kończy się błędem, gdy któraś lekcja nie puści dalej.
  */
 import { build } from 'esbuild';
@@ -7,12 +7,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const raw = process.argv.slice(2), opt = (k, d) => { const i = raw.indexOf(`--${k}`); return i < 0 ? d : raw.splice(i, 2)[1]; }, [w, h] = opt('size', '1440x860').split('x').map(Number), ti = raw.indexOf('--touch'), touch = ti >= 0 && !!raw.splice(ti, 1), out = raw[0], root = join(import.meta.dirname, '..'), tag = `${touch ? 'dotyk' : 'mysz'}-${w}x${h}`; await mkdir(out, { recursive: true });
+const raw = process.argv.slice(2), opt = (k, d) => { const i = raw.indexOf(`--${k}`); return i < 0 ? d : raw.splice(i, 2)[1]; }, [w, h] = opt('size', '1440x860').split('x').map(Number), lang = opt('lang', 'pl'), ti = raw.indexOf('--touch'), touch = ti >= 0 && !!raw.splice(ti, 1), out = raw[0], root = join(import.meta.dirname, '..'), tag = `${lang}-${touch ? 'dotyk' : 'mysz'}-${w}x${h}`; await mkdir(out, { recursive: true });
 const res = await build({ entryPoints: [join(root, 'src/main.ts')], bundle: true, write: false, outdir: 'x', format: 'iife', target: 'es2022', loader: { '.bin': 'binary', '.woff2': 'dataurl' }, logLevel: 'error' }), pick = e => res.outputFiles.find(f => f.path.endsWith(e))?.text ?? '';
 const dir = await mkdtemp(join(tmpdir(), 'licho-')), page = join(dir, 'i.html'); await writeFile(page, (await readFile(join(root, 'src/index.html'), 'utf8')).replace('/*STYLE*/', () => pick('.css')).replace('/*SCRIPT*/', () => pick('.js').replaceAll('</script', '<\\/script')));
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core'), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage(), errs = [], cdp = await ctx.newCDPSession(p); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.setDefaultTimeout(20000);
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: lang === 'pl' ? 'pl-PL' : 'en-GB' }), p = await ctx.newPage(), errs = [], cdp = await ctx.newCDPSession(p); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.setDefaultTimeout(20000);
   await p.goto(pathToFileURL(page).href); await p.waitForFunction(() => !!window.__licho, null, { timeout: 45000 }).catch(() => { throw new Error('strona nie wstała: ' + errs.join('; ')); }); await p.evaluate(() => { const w = window.__licho.world; w.tier = 0; w.size(innerWidth, innerHeight); });
   const hit = (x, y) => touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y), press = async s => { const l = p.locator(s).first(); await l.waitFor({ state: 'visible' }); await l.scrollIntoViewIfNeeded(); const r = await l.boundingBox(); await hit(r.x + r.width / 2, r.y + r.height / 2); }, now = () => p.evaluate(() => window.__licho.night?.lesson ?? -9), text = () => p.evaluate(() => document.querySelector('.teach p')?.textContent ?? '');
   /** Punkt na ekranie, który naprawdę trafia w płótno, a nie w panel. */
@@ -21,6 +21,8 @@ try {
   const until = async (n, retry) => { for (let i = 0; i < 24; i++) { if (await now() >= n) return; await p.waitForTimeout(400); if (retry && i % 4 === 3 && await now() < n) await retry(); } throw new Error(`lekcja ${n - 1} nie puszcza: „${await text()}”`); };
   const fingers = async (from, to) => { const at = k => from.map(([x, y], i) => ({ x: x + (to[i][0] - x) * k, y: y + (to[i][1] - y) * k, id: i })); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) }); for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) }); await p.waitForTimeout(25); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const cam = () => p.evaluate(() => { const c = window.__licho.world.cam; return { moved: c.moved, yaw: c.yaw, dist: c.dist, x: c.aim.x }; }), say = async k => console.log(`${tag} lekcja ${k}: ${(await text()).slice(0, 70)}…`), snap = k => p.screenshot({ path: join(out, `lekcja${k}-${tag}.png`), timeout: 40000 });
+  // pierwsze uruchomienie: język ma pasować do przeglądarki
+  const doc = await p.evaluate(() => ({ lang: document.documentElement.lang, title: document.title })); if (doc.lang !== lang) throw new Error(`przeglądarka „${lang}”, a gra „${doc.lang}”`); console.log(`${tag} start: ${doc.title}`);
   await press('.btn.big'); await press('.team .btn.big'); await p.waitForFunction(() => window.__licho.night?.lesson === 0, null, { timeout: 60000 }); await p.waitForTimeout(3000);
   await say(0); await press('.demons .demon:nth-child(1)'); await until(1); await say(1); await p.waitForTimeout(1200); await snap(1); await aim('siedlisko', 'bebok'); await until(2, () => aim('siedlisko', 'bebok'));
   await say(2); await press('.power:nth-child(1) .cast-btn'); await until(3, () => press('.power:nth-child(1) .cast-btn')); await say(3); await snap(3); await press('.power:nth-child(2) .cast-btn'); await until(4, () => press('.power:nth-child(2) .cast-btn'));

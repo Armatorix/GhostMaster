@@ -22,6 +22,15 @@ export const eyeArt = (px: number) => plate(px, 'art eye', c => {
   c.strokeStyle = '#070403'; c.lineWidth = fine ? 1.1 : 1.8; for (let i = 0; i < 13; i++) { const u = i / 12, x = 9 + u * 84, y = 52 - Math.sin(u * 3.05 + 0.05) * 27; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (u - 0.5) * 7, y - 6 - r() * 4, x + (u - 0.5) * 17, y - 8 - r() * 6); c.stroke(); }
 });
 
+/** To samo oko zamknięte: ciężka powieka, fałdy i rzęsy. */
+export const lidArt = (px: number) => plate(px, 'art lid', c => {
+  const r = seeded(23); let g = c.createRadialGradient(50, 52, 10, 50, 52, 50); g.addColorStop(0, 'rgba(6,4,3,1)'); g.addColorStop(0.6, 'rgba(10,7,6,.9)'); g.addColorStop(1, 'rgba(10,7,6,0)'); c.fillStyle = g; c.fillRect(0, 0, 100, 100);
+  g = c.createLinearGradient(0, 28, 0, 66); g.addColorStop(0, '#1a100c'); g.addColorStop(0.5, '#4d3a2b'); g.addColorStop(0.86, '#6b513b'); g.addColorStop(1, '#1c100b'); c.fillStyle = g; c.fill(path(c, 'M6 53C20 34 37 25 53 26c17 1 31 11 41 24-10 11-25 17-42 17C33 68 17 63 6 53Z'));
+  c.strokeStyle = 'rgba(196,164,120,.34)'; c.lineWidth = 0.7; for (let i = 0; i < 5; i++) c.stroke(path(c, `M${13 + i * 3} ${49 - i * 2.4}C${26 + i} ${36 - i * 1.5} 40 ${30 - i} 54 ${30.5 - i * 0.6}c14 0 25 ${7 - i} 34 ${16 - i * 1.6}`)); c.strokeStyle = 'rgba(122,24,26,.4)'; for (let i = 0; i < 7; i++) { const x = 22 + r() * 54, y = 40 + r() * 12; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 4 - r() * 8, y + 5, x + 6 - r() * 12, y + 9); c.stroke(); }
+  c.strokeStyle = '#050302'; c.lineWidth = 4.4; c.stroke(path(c, 'M5 52c12 11 28 16 46 16 18-1 33-7 44-18')); c.lineWidth = 1.2; for (let i = 0; i < 17; i++) { const u = i / 16, x = 8 + u * 85, y = 54 + Math.sin(u * 3.1 + 0.02) * 14; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (u - 0.5) * 8, y + 6 + r() * 3, x + (u - 0.5) * 20, y + 9 + r() * 6); c.stroke(); }
+  c.strokeStyle = 'rgba(190,160,118,.5)'; c.lineWidth = 0.9; c.stroke(path(c, 'M12 65c11 9 25 13 39 13 15 0 28-5 38-15M10 40C24 24 39 17 54 18c15 1 28 8 38 20'));
+});
+
 /** Kogut przed bladym świtem: koniec nocy, koniec zabawy. */
 export const roosterArt = (px: number) => plate(px, 'art rooster', c => {
   const r = seeded(7); let g = c.createRadialGradient(56, 50, 4, 56, 50, 44); g.addColorStop(0, '#d9c79b'); g.addColorStop(0.74, '#a58c60'); g.addColorStop(0.78, 'rgba(150,120,76,.35)'); g.addColorStop(1, 'rgba(120,90,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 100, 100);

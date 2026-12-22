@@ -5,10 +5,14 @@ import type { Beam } from './haze.ts';
 import { Mason, type Cut, type P2, type P3, type Skin } from './mason.ts';
 import { BACK, shade, type Plan } from './plan.ts';
 import type { Layer, Papers } from './tex.ts';
+import { PLACES } from './places/index.ts';
 
 export interface Roof { obj: Group; /** Najwyższy punkt budynku (do kadru). */ top: number; /** Wyloty kominów. */ smoke: P3[]; step(t: number, dt: number): void }
 /** Profil dachu: zewnętrzna łamana od lewego okapu do prawego (dom stoi szczytem do gracza, dach biegnie w głąb). */
-interface Shape { line: P2[]; th: number; skin: Skin; edge: Layer; edgeC: string; round: number; over: number; /** Nachylenie, od którego połać cofa się przed kamerą. */ rag: number }
+/** Warsztat własnego dachu. m: na zewnątrz, attic: wnętrze poddasza z niebieskawą lampą, yb: wierzch ostatniego stropu, cx: środek. `build` zwraca najwyższy punkt. */
+export interface RoofCtx { p: Plan; m: Mason; attic: Mason; yb: number; cx: number; peak: number; smoke: P3[]; obj: Group; jobs: ((t: number, dt: number) => void)[]; paps: Papers; beams: Beam[] }
+export interface OwnRoof { /** Połać; bez niej dach w całości stawia `build` (np. płaski z attyką). */ shape?(p: Plan): Shape | null; build?(c: RoofCtx): number | void }
+export interface Shape { line: P2[]; th: number; skin: Skin; edge: Layer; edgeC: string; round: number; over: number; /** Nachylenie, od którego połać cofa się przed kamerą. */ rag: number }
 
 const chaikin = (p: P2[], n: number): P2[] => { for (let k = 0; k < n; k++) { const q: P2[] = [p[0]]; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]]; q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q.push(p[p.length - 1]); p = q; } return p; };
 /** Dzieli łamaną na kawałki nie dłuższe niż d. */
@@ -28,10 +32,10 @@ function shapeOf(p: Plan): Shape | null {
 }
 
 export function buildRoof(p: Plan, paps: Papers, beams: Beam[]): Roof {
-  const obj = new Group(), s = shapeOf(p), m = new Mason(paps, p.seed + 11), top = p.tiers[p.tiers.length - 1], yb = top.y0 + FLOOR, cx = (top.x0 + top.x1) / 2, smoke: P3[] = [], jobs: ((t: number, dt: number) => void)[] = []; let peak = yb + 0.6;
+  const own = PLACES[p.lv.id]?.roof, obj = new Group(), s = own ? own.shape?.(p) ?? null : p.lv.roof === 'wlasny' ? shapeOf({ ...p, lv: { ...p.lv, roof: 'dachowka' } }) : shapeOf(p), m = new Mason(paps, p.seed + 11), top = p.tiers[p.tiers.length - 1], yb = top.y0 + FLOOR, cx = (top.x0 + top.x1) / 2, smoke: P3[] = [], jobs: ((t: number, dt: number) => void)[] = []; let peak = yb + 0.6;
   const cell = new Cell({ x0: top.x0 - 1, x1: top.x1 + 1, y0: yb, y1: yb + 3.6, z0: BACK, z1: 0 }); cell.u.lAo.value = 0; cell.lamps([{ x: cx - 1.6, y: yb + 2.2, z: -2.4 }] as never, 2.6); cell.u.lLampC.value.set('#8fb6d8'); const a = new Mason(paps, p.seed + 12);
-  if (s) { peak = Math.max(...s.line.map(q => q[1])); shell(p, s, m, a, yb); attic(p, s, a, yb, cx, peak); beams.push({ x: cx - 1.9, y: Math.min(peak - 0.5, yb + 2.4), z: -2.2, h: 2.2, r: 0.75, r0: 0.16, c: '#8db4dd', k: 0.8, sx: 0.12, sz: 0 }); } else { flat(p, m, yb, jobs, obj, paps); peak = yb + 2.75; }
-  extras(p, m, yb, cx, peak, smoke, obj, jobs, paps); obj.add(m.mesh(OUT, { grime: 0.75 })); if (a.n) obj.add(a.mesh(cell, { grime: 0.8 })); const bats = flock(cx, yb + 1.5, (top.x1 - top.x0) / 2 + 3, p.seed); obj.add(bats);
+  if (s) { peak = Math.max(...s.line.map(q => q[1])); shell(p, s, m, a, yb); attic(p, s, a, yb, cx, peak); beams.push({ x: cx - 1.9, y: Math.min(peak - 0.5, yb + 2.4), z: -2.2, h: 2.2, r: 0.75, r0: 0.16, c: '#8db4dd', k: 0.8, sx: 0.12, sz: 0 }); } else if (!own) { flat(p, m, yb, jobs, obj, paps); peak = yb + 2.75; }
+  if (own) peak = own.build?.({ p, m, attic: a, yb, cx, peak, smoke, obj, jobs, paps, beams }) ?? peak; else extras(p, m, yb, cx, peak, smoke, obj, jobs, paps); obj.add(m.mesh(OUT, { grime: 0.75 })); if (a.n) obj.add(a.mesh(cell, { grime: 0.8 })); const bats = flock(cx, yb + 1.5, (top.x1 - top.x0) / 2 + 3, p.seed); obj.add(bats);
   return { obj, top: peak, smoke, step: (t, dt) => jobs.forEach(f => f(t, dt)) };
 }
 
@@ -54,7 +58,7 @@ function shell(p: Plan, s: Shape, m: Mason, a: Mason, yb: number) {
   const inner = s.line.filter(q => q[1] > yb - 0.4).map((q): P2 => [q[0], q[1] - 0.12]); if (inner.length > 2) { const f = inner[0], l = inner[inner.length - 1]; a.poly([[f[0], yb - 0.3], [l[0], yb - 0.3], ...inner.slice().reverse()], BACK + 0.02, { t: 'deski', c: shade(p.st.wood, 0.72), s: 1.7 }); }
   // podłoga strychu i kieszenie po bokach
   a.plate(p.tiers[p.tiers.length - 1].x0 - p.st.T, p.tiers[p.tiers.length - 1].x1 + p.st.T, BACK, 0.02, yb + 0.004, true, { t: 'deski', c: shade(p.st.wood, 0.85), s: 1.6 });
-  p.tiers.forEach((t, i) => { const up = p.tiers[i + 1]; if (!up || t.floor < p.lv.ground) return; const y = up.y0 + 0.003, T = p.st.T, W: Skin = { t: 'deski', c: shade(p.st.wood, 0.62), s: 1.6 }; for (const [x0, x1, c] of [[t.x0 - T, up.x0 - T, 4], [up.x1 + T, t.x1 + T, 5]] as [number, number, Cut][]) if (x1 - x0 > 0.5) { a.plate(x0, x1, BACK, 0.02, y, true, { ...W, t: 'sloma', c: '#6b5c40', s: 1.2 }); a.wall(x0, BACK + 0.02, x1, BACK + 0.02, y, y + FLOOR, { ...W, cut: 0 }, [], 0); for (let k = 0; k < 3; k++) a.blob(a.R(x0 + 0.3, x1 - 0.2), y + 0.14, a.R(-3.6, -0.5), a.R(0.16, 0.34), a.R(0.14, 0.26), a.R(0.16, 0.34), { t: k ? 'sloma' : 'tynk', c: ['#8a7648', '#6b5f4c', '#5d5a58'][k], s: 0.7, cut: c }); const px = c === 4 ? x1 - 0.12 : x0 + 0.12; a.box(px, y + 1.5, -0.3, 0.14, 3, 0.14, { t: 'drewno', c: shade(p.st.wood, 0.9), s: 1.2, cut: c }, { bevel: 0.015 }); } });
+  p.tiers.forEach((t, i) => { const up = p.tiers[i + 1]; if (!up || t.floor < p.lv.ground) return; const y = up.y0 + 0.003, T = p.st.T, W: Skin = { t: 'deski', c: shade(p.st.wood, 0.62), s: 1.6 }; for (const [x0, x1, c] of [[t.x0 - T, up.x0 - T, 4], [up.x1 + T, t.x1 + T, 5]] as [number, number, Cut][]) if (x1 - x0 > 0.5) { a.plate(x0, x1, BACK, 0.02, y, true, { ...W, t: 'sloma', c: '#6b5c40', s: 1.2 }); const pod = (x: number) => Math.min(y + FLOOR, Math.max(y + 0.05, ...s.line.slice(1).map((r, j) => { const q = s.line[j], u = (x - q[0]) / (r[0] - q[0] || 1e-6); return u >= 0 && u <= 1 ? q[1] + (r[1] - q[1]) * u - s.th : -99; }))); a.poly([[x0, y], [x1, y], ...Array.from({ length: 9 }, (_, j): P2 => { const x = x1 + ((x0 - x1) * j) / 8; return [x, pod(x)]; })], BACK + 0.02, { ...W, cut: 0 }); for (let k = 0; k < 3; k++) a.blob(a.R(x0 + 0.3, x1 - 0.2), y + 0.14, a.R(-3.6, -0.5), a.R(0.16, 0.34), a.R(0.14, 0.26), a.R(0.16, 0.34), { t: k ? 'sloma' : 'tynk', c: ['#8a7648', '#6b5f4c', '#5d5a58'][k], s: 0.7, cut: c }); const px = c === 4 ? x1 - 0.12 : x0 + 0.12; a.box(px, y + 1.5, -0.3, 0.14, 3, 0.14, { t: 'drewno', c: shade(p.st.wood, 0.9), s: 1.2, cut: c }, { bevel: 0.015 }); } });
 }
 /** Wnętrze strychu: więźba, graty, nietoperze głową w dół, gniazdo. */
 function attic(p: Plan, s: Shape, a: Mason, yb: number, cx: number, peak: number) {

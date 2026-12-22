@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Euler, FrontSide, M
 import { mat, type Cell } from '../cell.ts';
 import { seeded } from '../units.ts';
 import type { Layer, Papers } from './tex.ts';
+import type { Napis } from '../napis.ts';
 
 export type P3 = readonly [number, number, number];
 export type P2 = readonly [number, number];
@@ -60,6 +61,8 @@ export class Mason {
     if (b > 0) for (let ax = 0; ax < 3; ax++) { const a = (ax + 1) % 3, c = (ax + 2) % 3; for (const p of [-1, 1]) for (const r of [-1, 1]) { const n = [0, 0, 0]; n[a] = p * 0.7071; n[c] = r * 0.7071; const ids: number[] = []; for (const [t, w2] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const e = [0, 0, 0]; e[ax] = t * (H[ax] - b); e[a] = p * (H[a] - (w2 ? b : 0)); e[c] = r * (H[c] - (w2 ? 0 : b)); ids.push(put(e, n, e[ax] * k + uo, w2 * b * k + vo)); } if (p * r > 0) { this.f(ids[0], ids[1], ids[2]); this.f(ids[0], ids[2], ids[3]); } else { this.f(ids[0], ids[2], ids[1]); this.f(ids[0], ids[3], ids[2]); } } }
     return this;
   }
+  /** Tabliczka z napisem albo rysunkiem przodem do +Z; (x, y, z) to jej środek. glow: podświetlenie, tyl: barwa blachy z boku. */
+  napis(n: Napis, x: number, y: number, z: number, o: BoxOpts & { glow?: number; gruba?: number; tyl?: string; c?: string } = {}) { const q = this.paps.napis(n), d = o.gruba ?? 0.02; this.box(x, y, z, n.w, n.h, d, { t: 'tynk', c: o.tyl ?? '#4c4a46', s: 0.6 }, { ...o, skip: 'f' + (o.skip ?? '') }); return this.box(x, y, z, n.w, n.h, d, { t: q.t, c: o.c ?? '#8f8e8a', glow: o.glow, gloss: 0.3 }, { rot: o.rot, skip: 'blrud', face: q.face }); }
   /** Belka od punktu do punktu. */
   beam(a: P3, b: P3, w: number, h: number, s: Skin, o: BoxOpts & { roll?: number } = {}) { const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), old = this.M, q = new Quaternion(); d.normalize(); const up = Math.abs(d.y) > 0.98 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0), z = new Vector3().crossVectors(d, up).normalize(), y = new Vector3().crossVectors(z, d); q.setFromRotationMatrix(new Matrix4().makeBasis(d, y, z)); if (o.roll) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), o.roll)); const m = new Matrix4().compose(new Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new Vector3(1, 1, 1)); this.M = old ? old.clone().multiply(m) : m; this.box(0, 0, 0, L, h, w, s, { ...o, grain: 0 }); this.M = old; return this; }
   /** Siatka powierzchni p(u, v), u i v od 0 do 1. Normalne liczone z sąsiadów. uv w kaflach. */

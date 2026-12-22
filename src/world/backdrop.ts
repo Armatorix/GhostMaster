@@ -16,9 +16,10 @@ import type { World } from './world.ts';
 
 /** Kryjówka: pień (x, z), strona, w którą demon się wychyla, i jak daleko. */
 interface Den { x: number; z: number; side: -1 | 1; out: number; /** Grubość pnia. */ w: number; /** Ułamany pień tej wysokości zamiast drzewa z koroną. */ snag?: number; y?: number; /** Zawsze na widoku (nie ma się za czym schować). */ free?: boolean }
-const DENS: Record<DemonId, Den> = {
+const DENS: Partial<Record<DemonId, Den>> = {
   bebok: { x: 3.1, z: 2.4, side: 1, out: 0.95, w: 0.95 }, utopiec: { x: 8.7, z: 1.2, side: -1, out: 1.05, w: 1.05 }, klobuk: { x: 8, z: -3, side: 1, out: 0.95, w: 0.5, snag: 2.3 }, zmora: { x: 2.7, z: -4.6, side: -1, out: 1.15, w: 0.55, snag: 4.4 }, mamuna: { x: 10.7, z: -2.4, side: -1, out: 1.05, w: 1.1 },
   skarbnik: { x: 0.2, z: -1.4, side: 1, out: 1.15, w: 1.15 }, planetnik: { x: 8.8, z: -8.4, side: 1, out: 1.3, w: 0.6, snag: 3.4, y: 0.7 }, strzyga: { x: 12.6, z: -6.6, side: -1, out: 1.3, w: 1.1 }, ognik: { x: 4.9, z: -9.4, side: 1, out: 0, w: 0, free: true },
+  marzanna: { x: 6.2, z: -6.6, side: 1, out: 0.75, w: 0.5, snag: 1.1 },
 };
 interface Lurker { rig: DemonRig; den: Den; /** 0 za pniem, 1 wychylony. */ k: number; goal: number; wait: number; near: number; power: number; since: number; cast: number; at: Vector3 }
 const HX = 5.5, HZ = -20;
@@ -26,7 +27,7 @@ const HX = 5.5, HZ = -20;
 /** Żywe tło ekranu tytułowego i menu: polana we mgle, samotny dom, oko nad nim i demony za pniami. */
 export class Backdrop {
   private w: World; private obj = new Group(); private flux = new Flux(false); private night = new Cell(); private lurk: Lurker[] = []; private look = new Vector3(); private sky: Sky; private fw = 0; private fh = 0; private t = 0; private ghost: Mesh; private lamp: IUniform<number> = { value: 1 }; private mouse = new Vector3(); private v = new Vector3(); private rnd = seeded(4711);
-  /** Shadery lasu gotowe: dopiero wtedy jest co rysować. */ private ready = false; private first: Promise<void> | null = null;
+  /** Shadery lasu gotowe: dopiero wtedy jest co rysować. */ private ready = false; private frames = 0; private drawn!: () => void; /** Las narysowany po raz pierwszy. */ private seen = new Promise<void>(r => { this.drawn = r; }); private first: Promise<void> | null = null;
   constructor(w: World) {
     this.w = w; const c = this.night, paps = new Papers(), m = new Mason(paps, 17), o = this.obj, l: Land = { xl: HX, xr: HX, bl: HX, br: HX, low: -2, deep: -2, yb: 0, cell: c, paps, seed: 23, bare: [], back: 50, reach: 60 }; c.u.lAmb.value.set('#31425f'); c.u.lLampC.value.set('#ffa04c');
     const path = (z: number) => HX - 0.6 + 1.5 * Math.sin(z * 0.19 + 0.6) * Math.min(1, (z + 17) / 10), gy = (x: number, z: number) => height(l, x, Math.min(z, 0)) * (z > -14 || Math.abs(x - HX) > 9 ? 1 : 0.55);
@@ -43,7 +44,9 @@ export class Backdrop {
     // mgła między planami, dym z komina i łuna okna
     const F: Sheet[] = []; for (const [z, y, h, a, s] of [[3.4, 0.1, 1.3, 0.36, 1.3], [-2, 0.2, 1.7, 0.42, 1.1], [-7.4, 0.5, 2.6, 0.6, 0.9], [-13.5, 1.2, 4.2, 0.8, 0.8], [-24, 2.2, 7, 0.95, 0.6], [-34, 3.4, 10, 1, 0.5]] as const) F.push({ x: HX, y: y + h * 0.18, z, w: 78 - z, h, a, s }); F.push({ x: HX, y: 0.34, z: -1, w: 60, h: 15, flat: true, a: 0.5 }, { x: HX, y: 0.6, z: -13, w: 70, h: 16, flat: true, a: 0.6 }); const mist: IUniform<number> = { value: 1.15 }; o.add(fogMesh(F, '#23304a', mist, -1).mesh, plumes([[HX - 1.3, y0 + 8.3, HZ - 0.6]], mist).mesh, halosMesh([{ x: HX, y: y0 + 2.1, z: HZ + 2.8, r: 4.6, c: '#ff9640', k: 0.42 }, { x: HX - 0.05, y: y0 + 2.1, z: HZ + 2.7, r: 1.7, c: '#ffb25c', k: 0.5 }], this.lamp).mesh);
     this.sky = new Sky({ box: { x0: -3, x1: 14, y0: -1, y1: 9 }, fix: { x: 0.15, y: 0.6, tallX: 0.3, tallY: 0.5, pitch: 0.016 }, size: 0.31, follow: 0 }); o.add(this.sky.mesh, this.flux.obj); paps.bake();
-    DEMON_ORDER.forEach(async (id, i) => { const rig = new DemonRig(id, SPECS[id], await DemonRig.load(SPECS[id]), c), den = DENS[id]; await this.prepare(); await w.prepare(rig.obj); const y = gy(den.x, den.z) + (den.y ?? 0); const u: Lurker = { rig, den, k: 0, goal: i % 2 ? 1 : 0, wait: 0.8 + i * 0.9, near: 0.3, power: 0, since: 99, cast: 0, at: new Vector3(den.x, y, den.z - 0.75 * den.w) }; rig.obj.position.copy(u.at); this.obj.add(rig.obj); this.lurk.push(u); });
+    // demony dochodzą po jednym, dopiero gdy las już widać: shader cieni kompiluje się w chwili użycia i utknąłby w kolejce za nimi, a z nim cały ekran
+    let kolejka: Promise<unknown> = this.seen;
+    DEMON_ORDER.forEach((id, i) => { const den = DENS[id]; if (!den) return; const mesh = DemonRig.load(SPECS[id]); kolejka = kolejka.then(async () => { const rig = new DemonRig(id, SPECS[id], await mesh, c); await w.prepare(rig.obj); const y = gy(den.x, den.z) + (den.y ?? 0); const u: Lurker = { rig, den, k: 0, goal: i % 2 ? 1 : 0, wait: 0.8 + i * 0.9, near: 0.3, power: 0, since: 99, cast: 0, at: new Vector3(den.x, y, den.z - 0.75 * den.w) }; rig.obj.position.copy(u.at); this.obj.add(rig.obj); this.lurk.push(u); await new Promise(r => setTimeout(r, 60)); }).catch(e => console.error(id, e)); });
   }
   /** Samotny dom: za wysoki, krzywy, z jednym oknem, w którym się świeci. */
   private house(m: Mason, y: number) {
@@ -74,7 +77,7 @@ export class Backdrop {
     this.mouse.set(mx, -my, 0.5).unproject(cam.cam).sub(cam.cam.position).normalize(); const far = (cam.cam.position.z + 1) / Math.max(0.2, -this.mouse.z); this.mouse.multiplyScalar(far).add(cam.cam.position); this.look.lerp(this.v.set(this.mouse.x, Math.max(0.4, this.mouse.y), 7), 1 - Math.exp(-5 * dt));
     for (const u of this.lurk) this.lurkStep(u, dt, calm);
     const f = calm ? 1 : 0.93 + 0.05 * Math.sin(t * 9) * Math.sin(t * 2.3) + (Math.sin(t * 0.43) + Math.sin(t * 1.7) > 1.86 ? -0.55 * Math.abs(Math.sin(t * 31)) : 0); this.lamp.value = f; this.night.u.lLampA.value.w = 8 * f; this.ghost.visible = (t * 0.043) % 1 > 0.74;
-    this.sky.step(dt, 2, this.look); this.flux.step(dt, dt); w.render(dt, this.flux); w.r.domElement.classList.add('up');
+    this.sky.step(dt, 2, this.look); this.flux.step(dt, dt); w.render(dt, this.flux); if (++this.frames === 3) this.drawn(); w.r.domElement.classList.add('up');
   }
   /** Demon czeka za pniem, wychyla się, a gdy kursor podejdzie blisko, prostuje się i pokazuje, co umie. */
   private lurkStep(u: Lurker, dt: number, calm: boolean) {

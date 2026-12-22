@@ -1,12 +1,15 @@
-import type { FxId } from '../data/types.ts';
+import type { ChapterId, FxId } from '../data/types.ts';
+import { FAKTURY, type Faktura } from './faktury.ts';
+import { NOWE } from './moce.ts';
+import { Kit, MIEJSCA, type Miejsce } from './tlo.ts';
 
 /** Przebieg parametru: jedna wartość albo punkty [ułamek czasu 0..1, wartość]. */
-type Path = number | [number, number][];
-/** at: opóźnienie w s, pan: -1..1 (albo droga w panoramie), wet: ile idzie w pogłos, a: narastanie w s, rev: odwrócone (narasta i urywa się). */
-interface Put { at?: number; len: number; v: number; pan?: Path; wet?: number; a?: number; rev?: boolean; trem?: [number, number] }
-type Vowel = 'a' | 'e' | 'i' | 'o' | 'u' | 's';
+export type Path = number | [number, number][];
+/** at: opóźnienie w s, pan: -1..1 (albo droga w panoramie), wet: ile idzie w pogłos, a: narastanie w s, hold: ile trwa na pełnej głośności, rev: odwrócone (narasta i urywa się), from: od której sekundy gra bufor, to: inne wyjście niż szyna efektów. */
+export interface Put { at?: number; len: number; v: number; pan?: Path; wet?: number; a?: number; hold?: number; rev?: boolean; trem?: [number, number]; from?: number; to?: AudioNode }
+export type Vowel = 'a' | 'e' | 'i' | 'o' | 'u' | 's';
 const FORMANT: Record<Vowel, [number, number, number]> = { a: [740, 1130, 2500], e: [510, 1850, 2550], i: [280, 2250, 3050], o: [500, 860, 2450], u: [310, 720, 2300], s: [2600, 5200, 7600] };
-const hz = (m: number) => 440 * 2 ** ((m - 69) / 12), rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export const hz = (m: number) => 440 * 2 ** ((m - 69) / 12), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Nasza melodia pozytywki: półtony od D, null to cisza. Cztery frazy po dwanaście kroków, wolno, z niską sekundą i wysoką kwartą. */
 const TUNE: (number | null)[][] = [
@@ -16,14 +19,16 @@ const TUNE: (number | null)[][] = [
   [0, null, 3, 1, null, -4, -1, null, null, 0, null, null],
 ];
 /** Wyrównanie głośności efektów, zmierzone przez tools/ui-sound.mjs. */
-type Named = FxId | 'click' | 'nope' | 'place' | 'whoosh' | 'panic' | 'scream' | 'gasp' | 'door' | 'light' | 'chime' | 'banish' | 'bell' | 'rooster';
-const TRIM: Partial<Record<Named, number>> = { giggle: 4.08, grab: 1.41, sack: 1.38, boo: 0.78, drip: 1.31, steps: 3.55, hand: 0.97, flood: 1.23, flicker: 2.48, wisp: 0.82, spark: 2.61, blackout: 3.19, scratch: 2.76, plates: 1.8, shift: 2.73, feathers: 3.06, heavy: 0.53, dream: 1.06, face: 1.05, nightmare: 0.62, voice: 4.23, lullaby: 1.29, swap: 1.19, shriek: 2.59, knock: 0.78, slam: 0.72, cold: 1.74, quake: 4.73, draft: 1.21, thunder: 0.56, fog: 0.73, storm: 1, wings: 1.87, screech: 3.78, shadow: 1.21, soul: 0.61, click: 2.54, nope: 1.39, place: 1.76, whoosh: 1.16, panic: 1.69, scream: 4.78, gasp: 2.52, door: 1.07, light: 5, chime: 1, banish: 0.97, bell: 0.77, rooster: 1.9 };
+type Named = FxId | 'click' | 'nope' | 'place' | 'whoosh' | 'panic' | 'scream' | 'gasp' | 'door' | 'light' | 'chime' | 'banish' | 'bell' | 'rooster' | 'unlock' | 'crack' | 'petrify' | 'unpetrify';
+const TRIM: Partial<Record<Named, number>> = { giggle: 4.08, grab: 1.41, sack: 1.38, boo: 0.78, drip: 1.31, steps: 3.55, hand: 0.97, flood: 1.23, flicker: 2.48, wisp: 0.82, spark: 2.61, blackout: 3.19, scratch: 2.76, plates: 1.8, shift: 2.73, feathers: 3.06, heavy: 0.53, dream: 1.06, face: 1.05, nightmare: 0.62, voice: 4.23, lullaby: 1.29, swap: 1.19, shriek: 2.59, knock: 0.78, slam: 0.72, cold: 1.74, quake: 4.73, draft: 1.21, thunder: 0.56, fog: 0.73, storm: 1, wings: 1.87, screech: 3.78, shadow: 1.21, soul: 0.61, click: 2.54, nope: 1.39, place: 1.76, whoosh: 1.16, panic: 1.69, scream: 4.78, gasp: 2.52, door: 1.07, light: 5, chime: 1, banish: 0.97, bell: 0.77, rooster: 1.9, unlock: 1, crack: 1.45, petrify: 0.86, unpetrify: 2.15,
+  frost: 1.11, straw: 1.12, icehole: 0.72, pyre: 0.71, hiss: 0.66, gaze: 0.67, stone: 1.5, basilisk: 0.57, coins: 0.88, pact: 0.56, veto: 0.45, raid: 1.25, rustle: 0.72, roots: 1.08, astray: 0.8, forest: 0.63 };
 
 /** Cały dźwięk gry z oscylatorów i szumu. Działa na żywym AudioContext i na OfflineAudioContext (pomiary). */
 export class Synth {
   readonly ac: BaseAudioContext; readonly out: GainNode; /** Ile źródeł gra w tej chwili. */ live = 0; tension = 0; dawn = 0;
-  private sfx: GainNode; private amb: GainNode; private verb: ConvolverNode; private hush: AudioBuffer; private growl: WaveShaperNode; private tone: { low: BiquadFilterNode; lowG: GainNode; choir: GainNode; wind: GainNode; whistle: GainNode }; private set = { tn: -1, dw: -1 };
-  private next = { box: 0, beat: 0, tick: 0, creak: 0, breath: 0, far: 0 }; private phrase = 0; private step = 0; private tock = false; private trim = 1; private last = new Map<string, number>();
+  private sfx: GainNode; readonly amb: GainNode; readonly verb: ConvolverNode; readonly hush: AudioBuffer; private growl: WaveShaperNode; private tone: { low: BiquadFilterNode; lowG: GainNode; choir: GainNode; wind: GainNode; whistle: GainNode; gale: GainNode }; private set = { tn: -1, dw: -1 };
+  private next = { box: 0, beat: 0, tick: 0, creak: 0, breath: 0, far: 0 }; private phrase = 0; private step = 0; private tock = false; private trim = 1; private last = new Map<string, number>(); private faktury = new Map<Faktura, AudioBuffer>();
+  private site: { id: ChapterId; def: Miejsce; kit: Kit } | null = null; private bar = 0; private note = 0; private guest = false;
 
   constructor(ac: BaseAudioContext) {
     this.ac = ac; const g = (v: number) => { const n = ac.createGain(); n.gain.value = v; return n; };
@@ -44,23 +49,34 @@ export class Synth {
     const ac = this.ac, osc = (type: OscillatorType, f: number, v: number, to: AudioNode) => { const o = ac.createOscillator(), k = g(v); o.type = type; o.frequency.value = f; o.connect(k).connect(to); o.start(); return o; }, lfo = (f: number, v: number, to: AudioParam) => { const o = ac.createOscillator(), k = g(v); o.frequency.value = f; o.connect(k).connect(to); o.start(); }, bp = (f: number, q: number) => { const n = ac.createBiquadFilter(); n.type = 'bandpass'; n.frequency.value = f; n.Q.value = q; return n; };
     const low = ac.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 190; low.Q.value = 2.5; const lowG = g(0.13); osc('sawtooth', 36.71, 0.15, low); osc('sawtooth', 36.94, 0.13, low); osc('triangle', 55.3, 0.2, low); osc('sine', 73.1, 0.13, low); osc('sine', 77.6, 0.05, low); low.connect(lowG).connect(this.amb); lfo(0.061, 60, low.frequency); lfo(0.043, 0.045, lowG.gain);
     const choir = g(0), throat = g(1); osc('sawtooth', 146.4, 0.05, throat); osc('sawtooth', 156.1, 0.042, throat); osc('sawtooth', 220.9, 0.026, throat); for (const [f, v, r, d] of [[430, 1, 0.05, 160], [980, 0.6, 0.071, 280], [2500, 0.16, 0.037, 300]]) { const n = bp(f, 7), k = g(v); throat.connect(n).connect(k).connect(choir); lfo(r, d, n.frequency); } choir.connect(this.amb); const cs = g(0.8); choir.connect(cs).connect(this.verb);
-    const air = ac.createBufferSource(); air.buffer = this.hush; air.loop = true; air.start(); const w1 = bp(300, 0.9), w2 = bp(860, 16), wind = g(0.1), whistle = g(0.05), p = ac.createStereoPanner(); air.connect(w1).connect(wind).connect(p).connect(this.amb); air.connect(w2).connect(whistle).connect(this.verb); lfo(0.083, 130, w1.frequency); lfo(0.057, 0.055, wind.gain); lfo(0.049, 260, w2.frequency); lfo(0.031, 0.035, whistle.gain); lfo(0.027, 0.6, p.pan);
-    return { low, lowG, choir, wind, whistle };
+    const air = ac.createBufferSource(); air.buffer = this.hush; air.loop = true; air.start(); const w1 = bp(300, 0.9), w2 = bp(860, 16), wind = g(0.1), gale = g(1), whistle = g(0.05), p = ac.createStereoPanner(); air.connect(w1).connect(wind).connect(gale).connect(p).connect(this.amb); air.connect(w2).connect(whistle).connect(this.verb); lfo(0.083, 130, w1.frequency); lfo(0.057, 0.055, wind.gain); lfo(0.049, 260, w2.frequency); lfo(0.031, 0.035, whistle.gain); lfo(0.027, 0.6, p.pan);
+    return { low, lowG, choir, wind, whistle, gale };
   }
   /** Dopasowuje podkład do strachu w domu. */
   private mood() {
-    if (Math.abs(this.tension - this.set.tn) < 0.015 && Math.abs(this.dawn - this.set.dw) < 0.02) return; const t = this.ac.currentTime, x = (this.set.tn = this.tension), n = this.tone; this.set.dw = this.dawn;
-    n.low.frequency.setTargetAtTime(200 + 420 * x, t, 1.2); n.lowG.gain.setTargetAtTime(0.13 + 0.13 * x, t, 1.2); n.choir.gain.setTargetAtTime(0.03 + 0.62 * x ** 1.6, t, 1.6); n.whistle.gain.setTargetAtTime(0.045 + 0.05 * x, t, 2);
+    if (Math.abs(this.tension - this.set.tn) < 0.015 && Math.abs(this.dawn - this.set.dw) < 0.02) return; const t = this.ac.currentTime, x = (this.set.tn = this.tension), n = this.tone, b = this.site?.def.base ?? { low: 1, choir: 1, wind: 1, whistle: 1 }; this.set.dw = this.dawn;
+    n.low.frequency.setTargetAtTime(200 + 420 * x, t, 1.2); n.lowG.gain.setTargetAtTime((0.13 + 0.13 * x) * b.low, t, 1.2); n.choir.gain.setTargetAtTime((0.03 + 0.62 * x ** 1.6) * b.choir, t, 1.6); n.whistle.gain.setTargetAtTime((0.045 + 0.05 * x) * b.whistle, t, 2); n.gale.gain.setTargetAtTime(b.wind, t, 1.5); if (this.site) this.site.def.mood(this.site.kit, x, t);
+  }
+  /** Zmienia miejsce: podkład, melodię i dalekie odgłosy rozdziału. null to stara sień z ekranu tytułowego. Stare miejsce wycisza się powoli. */
+  ambience(id: ChapterId | null) {
+    if (id === (this.site?.id ?? null)) return; this.site?.kit.close(); this.site = null; if (id) { const def = MIEJSCA[id], kit = new Kit(this); def.bed(kit); this.site = { id, def, kit }; }
+    this.bar = this.note = this.step = 0; this.guest = false; this.set.tn = -1; this.mood(); const t = this.ac.currentTime; this.next.box = Math.max(this.next.box, t + 2.2); this.next.far = t + rnd(5, 9);
+  }
+  /** Melodia miejsca na zmianę z jedną frazą pozytywki, wspólną dla całej gry. */
+  private music(n: { box: number }) {
+    const p = this.site; if (!p || this.guest) { this.musicBox(n); if (p && !this.step) { this.guest = false; n.box += rnd(5, 9); } return; }
+    const ph = p.def.tune[this.bar % p.def.tune.length], [semi, d] = ph[this.note], beat = p.def.beat * (1 - 0.2 * this.tension), i = this.note, bar = this.bar; this.at(n.box, () => { if (!i) p.def.phrase?.(this, p.kit, ph.reduce((a, q) => a + q[1], 0) * beat, bar); if (semi !== null) p.def.play(this, p.kit, semi, d * beat, i, bar); });
+    n.box += d * beat * rnd(1 - p.def.sway, 1 + p.def.sway); if (++this.note >= ph.length) { this.note = 0; if (++this.bar % p.def.tune.length === 0) { this.guest = true; n.box += rnd(5, 10); } }
   }
   /** Układa zdarzenia aż do chwili `to`. Wołać regularnie, z małym zapasem. */
   run(to: number) {
     this.mood(); const n = this.next, x = this.tension; for (const k in n) { const q = k as keyof typeof n; if (n[q] < this.ac.currentTime - 0.5) n[q] = this.ac.currentTime + 0.05; }
-    while (n.box < to) this.musicBox(n);
+    while (n.box < to) this.music(n);
     while (n.beat < to) { if (x > 0.06) this.heart(n.beat, 0.1 + 0.34 * x); n.beat += 60 / (46 + 74 * x); }
     while (n.tick < to) { if (this.dawn > 0) { const v = 0.05 + 0.13 * this.dawn; this.at(n.tick, () => { this.air({ len: 0.028, v, a: 0.001, f: this.tock ? 1900 : 2700, q: 5, pan: 0.25, wet: 0.35 }); this.ring([this.tock ? 640 : 860, this.tock ? 1510 : 1980], { len: 0.07, v: v * 0.5, a: 0.001, pan: 0.25, wet: 0.3 }); }); this.tock = !this.tock; } n.tick += 1; }
     while (n.creak < to) { this.at(n.creak, () => this.creak(rnd(0.5, 1.5), rnd(0.07, 0.13), rnd(-0.8, 0.8))); n.creak += rnd(7, 19) * (1 - 0.45 * x); }
     while (n.breath < to) { const p = Math.random() < 0.5 ? -0.75 : 0.75, v = 0.05 + 0.07 * x; this.at(n.breath, () => { this.air({ len: 1.5, v, a: 0.9, f: [[0, 480], [1, 1250]], q: 1.8, pan: p, wet: 0.35 }); this.air({ at: 1.75, len: 1.9, v: v * 1.15, a: 0.25, f: [[0, 1050], [1, 330]], q: 1.4, pan: p, wet: 0.35 }); }); n.breath += rnd(13, 27) * (1 - 0.4 * x); }
-    while (n.far < to) { this.at(n.far, () => { const p = rnd(-0.7, 0.7); switch (Math.floor(rnd(0, 4))) { case 0: for (let i = 0; i < 3; i++) this.knock(i * 0.5, 0.1, p, 1); break; case 1: this.speak([[0, rnd(150, 210)], [0.4, 240], [1, 120]], ['u', 'o', 'u'], { len: 3, v: 0.05, a: 1, pan: p, wet: 1 }); break; case 2: this.toll(98, 0.05, 6, p); break; default: this.whisper(5, 0.05, p); } }); n.far += rnd(18, 40); }
+    while (n.far < to) { const pl = this.site; this.at(n.far, () => { const p = rnd(-0.7, 0.7); if (pl && Math.random() < 0.8) { pl.def.far[Math.floor(Math.random() * pl.def.far.length)](this, pl.kit, p); return; } switch (Math.floor(rnd(0, 4))) { case 0: for (let i = 0; i < 3; i++) this.knock(i * 0.5, 0.1, p, 1); break; case 1: this.speak([[0, rnd(150, 210)], [0.4, 240], [1, 120]], ['u', 'o', 'u'], { len: 3, v: 0.05, a: 1, pan: p, wet: 1 }); break; case 2: this.toll(98, 0.05, 6, p); break; default: this.whisper(5, 0.05, p); } }); n.far += pl ? rnd(9, 20) : rnd(18, 40); }
   }
   /** Pozytywka na wykończonej sprężynie: zwalnia pod koniec frazy, gubi zęby, czasem fałszuje. */
   private musicBox(n: { box: number }) {
@@ -68,52 +84,53 @@ export class Synth {
     n.box += (0.5 + 0.34 * u * u) * rnd(0.97, 1.05) * (1 - 0.2 * this.tension); if (++this.step >= ph.length) { this.step = 0; this.phrase++; n.box += this.phrase % 4 ? rnd(0.6, 2.2) : rnd(6, 14); }
   }
   /** Ząb grzebienia: podstawa, dwie nieharmoniczne i stuk. */
-  private comb(m: number, v: number, cents: number, at = 0) { const f = hz(m) * 2 ** (cents / 1200), pan = rnd(-0.3, 0.3); this.osc({ at, len: 2.6, v, a: 0.002, f: [[0, f * 1.002], [1, f * 0.993]], pan, wet: 0.9 }); this.osc({ at, len: 0.6, v: v * 0.45, a: 0.002, f: f * 2.98, pan, wet: 0.6 }); this.osc({ at, len: 0.16, v: v * 0.4, a: 0.001, f: f * 5.42, pan, wet: 0.4 }); this.air({ at, len: 0.02, v: v * 0.5, a: 0.001, f: 3800, q: 2, pan, wet: 0.2 }); }
+  comb(m: number, v: number, cents: number, at = 0) { const f = hz(m) * 2 ** (cents / 1200), pan = rnd(-0.3, 0.3); this.osc({ at, len: 2.6, v, a: 0.002, f: [[0, f * 1.002], [1, f * 0.993]], pan, wet: 0.9 }); this.osc({ at, len: 0.6, v: v * 0.45, a: 0.002, f: f * 2.98, pan, wet: 0.6 }); this.osc({ at, len: 0.16, v: v * 0.4, a: 0.001, f: f * 5.42, pan, wet: 0.4 }); this.air({ at, len: 0.02, v: v * 0.5, a: 0.001, f: 3800, q: 2, pan, wet: 0.2 }); }
   private heart(t: number, v: number) { this.at(t, () => { this.osc({ len: 0.2, v, a: 0.008, f: [[0, 66], [1, 36]], wet: 0.12 }); this.osc({ at: 0.23, len: 0.17, v: v * 0.62, a: 0.008, f: [[0, 58], [1, 33]], wet: 0.12 }); }); }
 
   // ------------------------------------------------------------ cegiełki
 
-  private now = 0;
+  /** Początek układanego dźwięku na osi czasu kontekstu. */ now = 0;
   /** Wykonuje `f` tak, jakby teraz było `t`. */
   private at(t: number, f: () => void) { const k = this.now; this.now = t; f(); this.now = k; }
   private go(f: () => void, name: Named) { this.trim = TRIM[name] ?? 1; this.at(this.ac.currentTime + 0.01, f); this.trim = 1; }
-  private run_(p: AudioParam, path: Path, t: number, len: number, min = 1) { if (typeof path === 'number') { p.setValueAtTime(path, t); return; } path.forEach(([u, v], i) => { const q = min > 0 ? Math.max(min, v) : v; if (!i) p.setValueAtTime(q, t); else if (min > 0) p.exponentialRampToValueAtTime(q, t + u * len); else p.linearRampToValueAtTime(q, t + u * len); }); }
+  run_(p: AudioParam, path: Path, t: number, len: number, min = 1) { if (typeof path === 'number') { p.setValueAtTime(path, t); return; } path.forEach(([u, v], i) => { const q = min > 0 ? Math.max(min, v) : v; if (!i) p.setValueAtTime(q, t); else if (min > 0) p.exponentialRampToValueAtTime(q, t + u * len); else p.linearRampToValueAtTime(q, t + u * len); }); }
   /** Obwiednia, panorama i wyjście na szyny. Zwraca wejście. */
-  private strip(o: Put, src: AudioScheduledSourceNode[], to: AudioNode = this.sfx): GainNode {
+  strip(o: Put, src: AudioScheduledSourceNode[], to: AudioNode = o.to ?? this.sfx): GainNode {
     const ac = this.ac, t = this.now + (o.at ?? 0), g = ac.createGain(), p = ac.createStereoPanner(), s = ac.createGain(), v = Math.max(0.0002, o.v * this.trim), a = Math.min(o.a ?? 0.015, o.len * 0.9), e = g.gain;
-    if (o.rev) { e.setValueAtTime(0.0002, t); e.exponentialRampToValueAtTime(v, t + o.len * 0.97); e.linearRampToValueAtTime(0, t + o.len); } else { e.setValueAtTime(0.0002, t); if (a > 0.06) e.linearRampToValueAtTime(v, t + a); else e.exponentialRampToValueAtTime(v, t + a); e.exponentialRampToValueAtTime(0.0002, t + o.len); e.linearRampToValueAtTime(0, t + o.len + 0.01); }
+    if (o.rev) { e.setValueAtTime(0.0002, t); e.exponentialRampToValueAtTime(v, t + o.len * 0.97); e.linearRampToValueAtTime(0, t + o.len); } else { e.setValueAtTime(0.0002, t); if (a > 0.06) e.linearRampToValueAtTime(v, t + a); else e.exponentialRampToValueAtTime(v, t + a); if (o.hold) e.setValueAtTime(v, t + Math.min(a + o.hold, o.len * 0.9)); e.exponentialRampToValueAtTime(0.0002, t + o.len); e.linearRampToValueAtTime(0, t + o.len + 0.01); }
     this.run_(p.pan, o.pan ?? 0, t, o.len, 0); s.gain.value = o.wet ?? 0.4; g.connect(p); p.connect(to); p.connect(s).connect(this.verb);
     if (o.trem) { const l = ac.createOscillator(), d = ac.createGain(), m = ac.createGain(); l.frequency.value = o.trem[0]; d.gain.value = o.trem[1] / 2; m.gain.value = 1 - o.trem[1] / 2; l.connect(d).connect(m.gain); src.push(l); g.disconnect(); g.connect(m).connect(p); }
-    let left = src.length; this.live += left; for (const n of src) { n.onended = () => { this.live--; n.disconnect(); if (!--left) { g.disconnect(); p.disconnect(); s.disconnect(); } }; if (n instanceof AudioBufferSourceNode) n.start(t, Math.random() * 2.5); else n.start(t); n.stop(t + o.len + 0.03); } return g;
+    const from = o.from ?? Math.random() * 2.5; let left = src.length; this.live += left; for (const n of src) { n.onended = () => { this.live--; n.disconnect(); if (!--left) { g.disconnect(); p.disconnect(); s.disconnect(); } }; if (n instanceof AudioBufferSourceNode) n.start(t, from); else n.start(t); n.stop(t + o.len + 0.03); } return g;
   }
   private busy(v: number) { return this.live > 170 || (this.live > 90 && v < 0.08); }
   /** Oscylator z drogą częstotliwości. */
-  private osc(o: Put & { f: Path; type?: OscillatorType; vib?: [number, number]; lp?: Path; q?: number; dirt?: boolean }) {
+  osc(o: Put & { f: Path; type?: OscillatorType; vib?: [number, number]; lp?: Path; q?: number; dirt?: boolean }) {
     if (this.busy(o.v)) return; const ac = this.ac, t = this.now + (o.at ?? 0), n = ac.createOscillator(), src: AudioScheduledSourceNode[] = [n]; n.type = o.type ?? 'sine'; this.run_(n.frequency, o.f, t, o.len, 8);
-    if (o.vib) { const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = o.vib[0]; d.gain.value = o.vib[1]; l.connect(d).connect(n.frequency); src.push(l); } const g = this.strip(o, src, o.dirt ? this.growl : this.sfx);
+    if (o.vib) { const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = o.vib[0]; d.gain.value = o.vib[1]; l.connect(d).connect(n.frequency); src.push(l); } const g = this.strip(o, src, o.dirt ? this.growl : undefined);
     if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q ?? 1; this.run_(f.frequency, o.lp, t, o.len, 20); n.connect(f).connect(g); } else n.connect(g);
   }
-  /** Szum przez filtr. */
-  private air(o: Put & { f: Path; q?: number; type?: BiquadFilterType }) { if (this.busy(o.v)) return; const ac = this.ac, n = ac.createBufferSource(), f = ac.createBiquadFilter(), q = o.q ?? 1; n.buffer = this.hush; n.loop = true; f.type = o.type ?? 'bandpass'; f.Q.value = q; this.run_(f.frequency, o.f, this.now + (o.at ?? 0), o.len, 20); const g = this.strip({ ...o, v: o.v * (f.type === 'bandpass' ? 1 + q * 0.42 : 1) }, [n]); n.connect(f).connect(g); }
+  faktura(k: Faktura) { let b = this.faktury.get(k); if (!b) { const w = FAKTURY[k], sr = this.ac.sampleRate; b = this.ac.createBuffer(1, Math.round(w.sec * sr), sr); w.fill(b.getChannelData(0), sr); this.faktury.set(k, b); } return b; }
+  /** Szum albo faktura przez filtr. rate: prędkość odtwarzania faktury. */
+  air(o: Put & { f: Path; q?: number; type?: BiquadFilterType; tex?: Faktura; rate?: Path }) { if (this.busy(o.v)) return; const ac = this.ac, n = ac.createBufferSource(), f = ac.createBiquadFilter(), q = o.q ?? 1; n.buffer = o.tex ? this.faktura(o.tex) : this.hush; n.loop = true; if (o.rate) this.run_(n.playbackRate, o.rate, this.now + (o.at ?? 0), o.len, 0.05); f.type = o.type ?? 'bandpass'; f.Q.value = q; this.run_(f.frequency, o.f, this.now + (o.at ?? 0), o.len, 20); const g = this.strip({ ...o, v: o.v * (f.type === 'bandpass' ? 1 + q * 0.42 : 1) }, [n]); n.connect(f).connect(g); }
   /** Kilka nieharmonicznych tonów naraz: metal, szkło, drewno. */
-  private ring(fs: number[], o: Put) { fs.forEach((f, i) => this.osc({ ...o, f: [[0, f * 1.004], [1, f]], v: o.v / (1 + i * 0.55), len: o.len / (1 + i * 0.35) })); }
+  ring(fs: number[], o: Put) { fs.forEach((f, i) => this.osc({ ...o, f: [[0, f * 1.004], [1, f]], v: o.v / (1 + i * 0.55), len: o.len / (1 + i * 0.35) })); }
   /** Głos: krtań (piła) i oddech (szum) przez trzy formanty przechodzące między samogłoskami. breath 1 = szept. */
-  private speak(f0: Path, vowels: Vowel[], o: Put & { breath?: number; vib?: [number, number]; rough?: boolean }) {
+  speak(f0: Path, vowels: Vowel[], o: Put & { breath?: number; vib?: [number, number]; rough?: boolean }) {
     if (this.busy(o.v)) return; const ac = this.ac, t = this.now + (o.at ?? 0), br = o.breath ?? 0.12, src: AudioScheduledSourceNode[] = [], mix = ac.createGain();
     if (br < 1) { const n = ac.createOscillator(), k = ac.createGain(); n.type = 'sawtooth'; this.run_(n.frequency, f0, t, o.len, 20); k.gain.value = 1 - br; n.connect(k).connect(mix); src.push(n); const vb = o.vib ?? [5.5, 4]; const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = vb[0]; d.gain.value = vb[1]; l.connect(d).connect(n.frequency); src.push(l); }
     if (br > 0) { const n = ac.createBufferSource(), k = ac.createGain(); n.buffer = this.hush; n.loop = true; k.gain.value = br * 1.5; n.connect(k).connect(mix); src.push(n); }
-    const g = this.strip({ ...o, v: o.v * 2.6 }, src, o.rough ? this.growl : this.sfx); for (let i = 0; i < 3; i++) { const f = ac.createBiquadFilter(), k = ac.createGain(); f.type = 'bandpass'; f.Q.value = [6, 9, 11][i]; k.gain.value = [1, 0.7, 0.35][i]; this.run_(f.frequency, vowels.length > 1 ? vowels.map((v, j) => [j / (vowels.length - 1), FORMANT[v][i]]) : FORMANT[vowels[0]][i], t, o.len, 60); mix.connect(f).connect(k).connect(g); }
+    const g = this.strip({ ...o, v: o.v * 2.6 }, src, o.rough ? this.growl : undefined); for (let i = 0; i < 3; i++) { const f = ac.createBiquadFilter(), k = ac.createGain(); f.type = 'bandpass'; f.Q.value = [6, 9, 11][i]; k.gain.value = [1, 0.7, 0.35][i]; this.run_(f.frequency, vowels.length > 1 ? vowels.map((v, j) => [j / (vowels.length - 1), FORMANT[v][i]]) : FORMANT[vowels[0]][i], t, o.len, 60); mix.connect(f).connect(k).connect(g); }
   }
   /** Szept bez słów: sylaby z szumu, każda gdzie indziej. */
-  private whisper(n: number, v: number, pan: Path = 0, at = 0) { const V: Vowel[] = ['a', 'e', 'i', 'o', 'u']; let t = at; for (let i = 0; i < n; i++) { const l = rnd(0.11, 0.26), p = typeof pan === 'number' ? pan : (pan[0][1] + (pan[pan.length - 1][1] - pan[0][1]) * (i / Math.max(1, n - 1))); if (Math.random() < 0.6) this.speak(100, ['s'], { at: t, len: 0.09, v: v * 0.6, breath: 1, pan: p, wet: 0.5 }); this.speak(100, [V[(Math.random() * 5) | 0], V[(Math.random() * 5) | 0]], { at: t + 0.05, len: l, v, a: 0.04, breath: 1, pan: p, wet: 0.5 }); t += l * 0.8 + 0.05; } }
-  private sub(f0: number, f1: number, len: number, v: number, at = 0, wet = 0.2) { this.osc({ at, len, v, a: 0.006, f: [[0, f0], [0.35, (f0 + f1) * 0.42], [1, f1]], wet }); }
-  /** Skrzypnięcie: drewno puszcza i łapie. */
-  private creak(len: number, v: number, pan = 0, at = 0, f = rnd(28, 60)) { const up = Math.random() < 0.5; for (const [bf, k] of [[rnd(420, 640), 1], [rnd(900, 1300), 0.7], [rnd(1900, 2500), 0.3]]) { if (this.busy(v)) return; const ac = this.ac, t = this.now + at, n = ac.createOscillator(), b = ac.createBiquadFilter(); n.type = 'sawtooth'; this.run_(n.frequency, [[0, f * (up ? 0.6 : 1.5)], [0.3, f], [0.62, f * (up ? 1.3 : 0.8)], [1, f * (up ? 1.9 : 0.5)]], t, len, 8); b.type = 'bandpass'; b.Q.value = 13; b.frequency.setValueAtTime(bf, t); b.frequency.linearRampToValueAtTime(bf * (up ? 1.2 : 0.85), t + len); n.connect(b).connect(this.strip({ at, len, v: v * k * 5, a: len * 0.3, pan, wet: 0.5 }, [n])); } }
-  private knock(at: number, v: number, pan = 0, wet = 0.5) { this.ring([118, 236, 397], { at, len: 0.22, v, a: 0.002, pan, wet }); this.air({ at, len: 0.05, v: v * 0.8, a: 0.001, type: 'lowpass', f: 900, pan, wet }); }
-  private toll(f: number, v: number, len: number, pan = 0, at = 0) { [[0.5, 0.6, 1], [1, 1, 0.8], [1.19, 0.75, 0.62], [1.5, 0.4, 0.5], [2, 0.65, 0.45], [2.74, 0.4, 0.28], [3.76, 0.22, 0.18], [5.4, 0.12, 0.1]].forEach(([r, k, l]) => this.osc({ at, len: len * l, v: v * k, a: 0.003, f: f * r * rnd(0.998, 1.002), pan, wet: 0.7 })); }
-  private shards(n: number, v: number, at = 0, spread = 0.5, lo = 1900, hi = 6200) { for (let i = 0; i < n; i++) { const f = rnd(lo, hi), t = at + Math.random() ** 1.6 * spread; this.ring([f, f * 1.51], { at: t, len: rnd(0.06, 0.32), v: v * rnd(0.4, 1), a: 0.001, pan: rnd(-0.8, 0.8), wet: 0.5 }); } }
-  private crackle(n: number, v: number, len: number, f: number, at = 0) { for (let i = 0; i < n; i++) this.air({ at: at + Math.random() * len, len: rnd(0.008, 0.03), v: v * rnd(0.3, 1), a: 0.001, f: f * rnd(0.6, 1.7), q: 1.5, pan: rnd(-0.7, 0.7), wet: 0.3 }); }
-  private bubbles(n: number, v: number, len: number, at = 0) { for (let i = 0; i < n; i++) { const f = rnd(160, 620); this.osc({ at: at + Math.random() * len, len: rnd(0.05, 0.13), v: v * rnd(0.4, 1), a: 0.01, f: [[0, f], [1, f * rnd(1.6, 2.6)]], pan: rnd(-0.5, 0.5), wet: 0.45 }); } }
+  whisper(n: number, v: number, pan: Path = 0, at = 0) { const V: Vowel[] = ['a', 'e', 'i', 'o', 'u']; let t = at; for (let i = 0; i < n; i++) { const l = rnd(0.11, 0.26), p = typeof pan === 'number' ? pan : (pan[0][1] + (pan[pan.length - 1][1] - pan[0][1]) * (i / Math.max(1, n - 1))); if (Math.random() < 0.6) this.speak(100, ['s'], { at: t, len: 0.09, v: v * 0.6, breath: 1, pan: p, wet: 0.5 }); this.speak(100, [V[(Math.random() * 5) | 0], V[(Math.random() * 5) | 0]], { at: t + 0.05, len: l, v, a: 0.04, breath: 1, pan: p, wet: 0.5 }); t += l * 0.8 + 0.05; } }
+  sub(f0: number, f1: number, len: number, v: number, at = 0, wet = 0.2) { this.osc({ at, len, v, a: 0.006, f: [[0, f0], [0.35, (f0 + f1) * 0.42], [1, f1]], wet }); }
+  /** Skrzypnięcie: drewno puszcza i łapie. body < 1 to grubszy pień. */
+  creak(len: number, v: number, pan = 0, at = 0, f = rnd(28, 60), body = 1) { const up = Math.random() < 0.5; for (const [bf, k] of [[rnd(420, 640), 1], [rnd(900, 1300), 0.7], [rnd(1900, 2500), 0.3]]) { if (this.busy(v)) return; const ac = this.ac, t = this.now + at, n = ac.createOscillator(), b = ac.createBiquadFilter(); n.type = 'sawtooth'; this.run_(n.frequency, [[0, f * (up ? 0.6 : 1.5)], [0.3, f], [0.62, f * (up ? 1.3 : 0.8)], [1, f * (up ? 1.9 : 0.5)]], t, len, 8); b.type = 'bandpass'; b.Q.value = 13; b.frequency.setValueAtTime(bf * body, t); b.frequency.linearRampToValueAtTime(bf * body * (up ? 1.2 : 0.85), t + len); n.connect(b).connect(this.strip({ at, len, v: v * k * 5, a: len * 0.3, pan, wet: 0.5 }, [n])); } }
+  knock(at: number, v: number, pan = 0, wet = 0.5) { this.ring([118, 236, 397], { at, len: 0.22, v, a: 0.002, pan, wet }); this.air({ at, len: 0.05, v: v * 0.8, a: 0.001, type: 'lowpass', f: 900, pan, wet }); }
+  toll(f: number, v: number, len: number, pan = 0, at = 0) { [[0.5, 0.6, 1], [1, 1, 0.8], [1.19, 0.75, 0.62], [1.5, 0.4, 0.5], [2, 0.65, 0.45], [2.74, 0.4, 0.28], [3.76, 0.22, 0.18], [5.4, 0.12, 0.1]].forEach(([r, k, l]) => this.osc({ at, len: len * l, v: v * k, a: 0.003, f: f * r * rnd(0.998, 1.002), pan, wet: 0.7 })); }
+  shards(n: number, v: number, at = 0, spread = 0.5, lo = 1900, hi = 6200) { for (let i = 0; i < n; i++) { const f = rnd(lo, hi), t = at + Math.random() ** 1.6 * spread; this.ring([f, f * 1.51], { at: t, len: rnd(0.06, 0.32), v: v * rnd(0.4, 1), a: 0.001, pan: rnd(-0.8, 0.8), wet: 0.5 }); } }
+  crackle(n: number, v: number, len: number, f: number, at = 0) { for (let i = 0; i < n; i++) this.air({ at: at + Math.random() * len, len: rnd(0.008, 0.03), v: v * rnd(0.3, 1), a: 0.001, f: f * rnd(0.6, 1.7), q: 1.5, pan: rnd(-0.7, 0.7), wet: 0.3 }); }
+  bubbles(n: number, v: number, len: number, at = 0) { for (let i = 0; i < n; i++) { const f = rnd(160, 620); this.osc({ at: at + Math.random() * len, len: rnd(0.05, 0.13), v: v * rnd(0.4, 1), a: 0.01, f: [[0, f], [1, f * rnd(1.6, 2.6)]], pan: rnd(-0.5, 0.5), wet: 0.45 }); } }
 
   // ------------------------------------------------------------ dźwięki gry
 
@@ -137,9 +154,24 @@ export class Synth {
   /** Kogut, tylko że słychać go spod ziemi. */
   rooster() { this.go(() => { const c = (at: number, len: number, a: number, b: number, e: number, v: number) => { this.speak([[0, a], [0.25, b], [0.7, b * 0.97], [1, e]], ['o', 'a', 'o'], { at, len, v, a: 0.03, breath: 0.18, vib: [17, b * 0.02], trem: [38, 0.35], wet: 0.8 }); this.speak([[0, a / 2], [0.25, b / 2], [1, e / 2.4]], ['u', 'o'], { at: at + 0.02, len: len * 1.15, v: v * 0.6, wet: 1 }); }; c(0, 0.24, 400, 520, 470, 0.15); c(0.27, 0.2, 470, 600, 540, 0.15); c(0.5, 0.3, 560, 700, 640, 0.17); c(0.84, 1.9, 640, 800, 130, 0.2); this.sub(60, 30, 1.8, 0.3, 1); }, 'rooster'); }
 
+  /** Nowy rozdział: klucz, zasuwa, wrota i melodia pozytywki, która pierwszy raz się nie myli. */
+  unlock() { this.go(() => { this.ring([1310, 2270, 3140], { len: 0.12, v: 0.12, a: 0.001, pan: -0.15, wet: 0.4 }); this.ring([980, 1730], { at: 0.17, len: 0.1, v: 0.14, a: 0.001, pan: -0.15, wet: 0.4 }); this.knock(0.38, 0.5, -0.1, 0.8); this.sub(105, 38, 0.6, 0.55, 0.38, 0.4); this.creak(1.25, 0.15, 0.1, 0.55, 31, 0.7); this.air({ at: 0.6, len: 2.4, v: 0.12, a: 0.9, f: [[0, 260], [0.5, 900], [1, 320]], q: 1.2, pan: [[0, -0.6], [1, 0.6]], wet: 0.7 }); [7, 3, 6, 1, 0].forEach((s, i) => this.comb(74 + s, 0.11, 0, 1.05 + i * 0.27)); this.toll(73.4, 0.1, 3.4, 0, 2.15); for (const [m, p] of [[50, -0.4], [57, 0.4], [62, 0]]) this.speak(hz(m), ['u', 'o', 'a'], { at: 1.3, len: 2.7, v: 0.07, a: 1.1, pan: p, wet: 1 }); }, 'unlock'); }
+  /** Talizman bez demona: szkło pęka, ze środka wychodzi samo powietrze, a pozytywka staje w pół melodii. Na końcu bulgocze oddana groza. */
+  crack() { this.go(() => { this.shards(6, 0.08, 0, 0.16); this.sub(86, 40, 0.5, 0.32); this.air({ at: 0.12, len: 1.5, v: 0.15, a: 0.08, f: [[0, 1700], [0.4, 620], [1, 240]], q: 3.5, wet: 0.7 }); this.comb(74 + 7, 0.11, 0, 0.45); this.comb(74 + 3, 0.1, -20, 0.82); this.comb(74 + 6, 0.08, -70, 1.42); this.air({ at: 1.75, len: 0.03, v: 0.16, a: 0.001, f: 2100, q: 3, wet: 0.4 }); this.bubbles(8, 0.13, 0.7, 1.7); this.speak([[0, 98], [1, 147]], ['u', 'o'], { at: 1.6, len: 1.3, v: 0.07, a: 0.6, breath: 0.4, wet: 1 }); }, 'crack'); }
+  /** Skorupa: człowiek zastyga od stóp do głowy, głos grzęźnie w kamieniu, wieko się zamyka. Wspólna dla mocy i sygnału. */
+  krusta(at: number, v: number) {
+    this.air({ at, len: 0.62, v: 0.6 * v, rev: true, tex: 'grys', rate: [[0, 0.5], [1, 1.5]], type: 'lowpass', f: [[0, 500], [1, 3200]], pan: 0.1, wet: 0.25 }); this.speak([[0, 330], [0.4, 300], [1, 64]], ['a', 'o', 'u'], { at: at + 0.04, len: 0.6, v: 0.13 * v, a: 0.03, breath: 0.35, trem: [27, 0.6], wet: 0.3 });
+    [0.12, 0.25, 0.35, 0.43, 0.49, 0.54].forEach((t, i) => this.ring([430 + i * 130, 1010 + i * 240], { at: at + t, len: 0.05, v: 0.16 * v, a: 0.001, pan: rnd(-0.2, 0.3), wet: 0.3 })); this.sub(96, 41, 0.36, 0.75 * v, at + 0.6, 0.35); this.ring([287, 611, 1024], { at: at + 0.6, len: 0.16, v: 0.36 * v, a: 0.001, wet: 0.6 }); this.air({ at: at + 0.6, len: 0.09, v: 0.5 * v, a: 0.001, type: 'lowpass', f: 1300, wet: 0.5 });
+  }
+  /** Człowiek kamienieje. Moc „Kamień” ma już ten dźwięk w sobie, więc zaraz po niej sygnał milczy. */
+  petrify() { if (this.ac.currentTime - (this.last.get('stone') ?? -9) < 0.8 || this.often('petrify', 0.3)) return; this.go(() => this.krusta(0, 0.6), 'petrify'); }
+  /** Kamień puszcza: pęknięcia, spadające odłamki i łapczywy wdech. */
+  unpetrify() { if (this.often('unpetrify', 0.3)) return; this.go(() => { this.crackle(6, 0.4, 0.14, 1500); this.sub(120, 60, 0.18, 0.3); [0.1, 0.19, 0.26, 0.4, 0.57].forEach((t, i) => this.ring([1180 - i * 130, 2050 - i * 190], { at: t, len: 0.06, v: 0.12, a: 0.001, pan: rnd(-0.4, 0.4), wet: 0.35 })); this.air({ at: 0.06, len: 0.75, v: 0.4, a: 0.02, tex: 'grys', rate: [[0, 1.3], [1, 0.5]], type: 'lowpass', f: [[0, 3000], [1, 500]], wet: 0.3 }); this.speak(210, ['o', 'a'], { at: 0.2, len: 0.5, v: 0.13, a: 0.32, breath: 1, wet: 0.35 }); this.speak([[0, 170], [1, 128]], ['a', 'o'], { at: 0.75, len: 0.55, v: 0.05, a: 0.08, breath: 0.75, wet: 0.4 }); }, 'unpetrify'); }
+
   private often(k: string, gap: number) { const t = this.ac.currentTime; if (t - (this.last.get(k) ?? -9) < gap) return true; this.last.set(k, t); return false; }
   fx(id: FxId) { if (!this.often(id, 0.12)) this.go(() => this.play(id), id); }
   private play(id: FxId) {
+    const own = NOWE[id]; if (own) { own(this); return; }
     switch (id) {
       // Bebok
       case 'giggle': for (let i = 0; i < 7; i++) { const f = 610 - i * 27 + rnd(-20, 20); this.speak([[0, f * 0.85], [0.3, f * 1.15], [1, f * 0.8]], [i % 2 ? 'i' : 'e'], { at: i * 0.125 + (i > 4 ? (i - 4) * 0.05 : 0), len: 0.13, v: 0.2, a: 0.02, breath: 0.3, pan: Math.sin(i * 1.7) * 0.7, wet: 0.75 }); } this.speak([[0, 260], [1, 150]], ['i', 'e'], { at: 1.15, len: 0.8, v: 0.08, rev: true, wet: 1 }); break;

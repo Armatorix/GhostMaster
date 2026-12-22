@@ -10,9 +10,11 @@ export const fbm = (x: number, y: number, px = 0) => noise(x, y, px) * 0.55 + no
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 type Px = (x: number, y: number, o: number[]) => void;
+/** Płótna w zwykłej pamięci: zapis do pliku z karty graficznej czekałby, aż skończy ona kompilować shadery lasu. */
+const plain = (cv: HTMLCanvasElement) => cv.getContext('2d', { willReadFrequently: true })!;
 /** Maluje w*h pikseli CSS w skali q. Kolor 0..255 bez przemnożenia, krycie 0..1. */
 function bake(w: number, h: number, q: number, f: Px): HTMLCanvasElement {
-  const cv = document.createElement('canvas'), W = (cv.width = Math.round(w * q)), H = (cv.height = Math.round(h * q)), c = cv.getContext('2d')!, im = c.createImageData(W, H), d = im.data, o = [0, 0, 0, 1];
+  const cv = document.createElement('canvas'), W = (cv.width = Math.round(w * q)), H = (cv.height = Math.round(h * q)), c = plain(cv), im = c.createImageData(W, H), d = im.data, o = [0, 0, 0, 1];
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { o[3] = 1; f((x + 0.5) / q, (y + 0.5) / q, o); d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; d[i + 3] = Math.max(0, Math.min(1, o[3])) * 255; }
   c.putImageData(im, 0, 0); return cv;
 }
@@ -59,6 +61,56 @@ export const wax = (w: number, h: number, seed: number, rgb: [number, number, nu
 /** Mała deseczka: przyciski poboczne i narzędzia. */
 export const plank = (seed: number) => { const w = 200, h = 52; return bake(w, h, 1.5, (x, y, o) => { const e = edge(x, y, w, h) + (noise(x * 0.11 + seed * 3, y * 0.2) - 0.5) * 3 + (noise(x * 0.6, y * 0.6 + seed) - 0.5) * 1.4, wv = fbm(x * 0.02 + seed, y * 0.03) * 24, g = fbm(x * 0.035 + seed * 8, (y + wv) * 0.21), crack = sm(0.05, 0, Math.abs(fbm(x * 0.02 + seed * 4, (y + wv) * 0.07) - 0.5)), k = 26 + g * 26 - crack * 14 + sm(4.5, 1, e) * (y < h / 2 ? 34 : -14); o[0] = k * 1.16; o[1] = k * 0.96; o[2] = k * 0.8; o[3] = sm(0.2, 1.4, e); }); };
 
+// ------------------------------------------------------------ tablice trzech rozdziałów
+
+const breath = () => new Promise<void>(r => setTimeout(r));
+/** Duża faktura liczona po kawałku między klatkami, żeby ekran tytułowy nie stanął. */
+export async function bakeSlow(w: number, h: number, q: number, f: Px): Promise<HTMLCanvasElement> {
+  const cv = document.createElement('canvas'), W = (cv.width = Math.round(w * q)), H = (cv.height = Math.round(h * q)), c = plain(cv), im = c.createImageData(W, H), d = im.data, o = [0, 0, 0, 1]; let t = performance.now();
+  for (let y = 0, i = 0; y < H; y++) { for (let x = 0; x < W; x++, i += 4) { o[3] = 1; f((x + 0.5) / q, (y + 0.5) / q, o); d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; d[i + 3] = Math.max(0, Math.min(1, o[3])) * 255; } if (performance.now() - t > 7) { await breath(); t = performance.now(); } }
+  c.putImageData(im, 0, 0); return cv;
+}
+export const WALL = [1024, 640] as const;
+/** Wieś: pionowe dechy tablicy sołeckiej. Szpary, sęki, dwa rzędy gwoździ, u dołu wilgoć i mech. */
+export const boards: Px = (x, y, o) => {
+  const [W, H] = WALL, n = Math.floor(x / 128), u = x - n * 128, s = n * 37.3 + 5, wob = (noise(y * 0.05, s) - 0.5) * 3, e = Math.min(u, 128 - u) + wob, wv = fbm(u * 0.02 + s, y * 0.006) * 30, kx = 34 + noise(s, 1) * 60, ky = 130 + noise(s, 7) * 380, kd = Math.hypot(u - kx, (y - ky) * 0.55), bend = Math.exp(-kd * 0.035) * 26;
+  const g = fbm((u + wv + bend) * 0.17 + s, y * 0.011), fine = noise((u + wv) * 0.9 + s, y * 0.03), crack = sm(0.04, 0, Math.abs(fbm((u + wv + bend) * 0.05 + s, y * 0.0055 + 9) - 0.5)), knot = sm(13, 4, kd), ring = sm(17, 13, kd) * sm(9, 13, kd), tone = 0.8 + 0.42 * noise(s, 3);
+  let k = (19 + g * 27 + fine * 7 - crack * 15 - knot * 12 + ring * 7) * tone; k *= 0.16 + 0.84 * sm(-0.5, 3.4, e); k += sm(6.5, 4, e) * sm(2.4, 4, e) * 7;
+  let r = k * 1.17, gr = k * 0.95, b = k * 0.77; const wet = sm(H * 0.62, H, y + (noise(x * 0.03, 3) - 0.5) * 120), moss = wet * sm(0.42, 0.62, fbm(x * 0.03, y * 0.035 + 40)) * (0.5 + 0.5 * sm(9, 1, e)); r *= 1 - wet * 0.35; gr *= 1 - wet * 0.28; b *= 1 - wet * 0.3; r += (29 - r) * moss * 0.6; gr += (35 - gr) * moss * 0.6; b += (20 - b) * moss * 0.6;
+  for (const ny of [15, H - 15]) { const d = Math.hypot(u - 64, y - ny); if (d < 9) { const head = sm(4.6, 3.8, d), lit = head * (0.5 - (u - 64 + y - ny) * 0.09); r = r * (1 - sm(9, 3, d) * 0.5) * (1 - head) + head * (38 + lit * 46); gr = gr * (1 - sm(9, 3, d) * 0.5) * (1 - head) + head * (36 + lit * 42); b = b * (1 - sm(9, 3, d) * 0.5) * (1 - head) + head * (33 + lit * 36); } }
+  const v = 1 - 0.34 * sm(0.55, 1, Math.hypot(x / W - 0.5, (y / H - 0.45) * 0.8) * 1.7); o[0] = r * v; o[1] = gr * v; o[2] = b * v;
+};
+/** Płyta: surowy beton, spoiny zalane smołą, zacieki spod okna i olejna lamperia, która odchodzi płatami. */
+export const concrete: Px = (x, y, o) => {
+  const [W, H] = WALL, blot = fbm(x * 0.011 + 3, y * 0.013), agg = noise(x * 0.8, y * 0.8), pit = sm(0.76, 0.9, noise(x * 0.33 + 7, y * 0.33)), streak = sm(0.5, 0.82, noise(x * 0.055 + 2, y * 0.0035)) * sm(H * 0.7, 20, y), form = sm(0.03, 0, Math.abs(((y * 0.0125) % 1) - 0.5)) * 0.5;
+  let k = 45 + blot * 30 + agg * 9 - pit * 20 - streak * 15 - form * 5, r = k * 1.02, g = k, b = k * 0.95;
+  // lamperia
+  const top = H * 0.63 + (noise(x * 0.012, 5) - 0.5) * 3, inside = sm(top - 1, top + 1, y), flake = fbm(x * 0.021 + 11, y * 0.024 + 3) + (noise(x * 0.11, y * 0.11) - 0.5) * 0.12, on = inside * sm(0.36, 0.375, flake), lip = inside * sm(0.03, 0.005, Math.abs(flake - 0.383)); const p = 33 + blot * 14 + noise(x * 0.24, y * 0.05) * 4 + sm(26, 0, Math.abs(y - top - 70)) * 5; r += (p * 0.88 - r) * on; g += (p * 1.03 - g) * on; b += (p * 0.84 - b) * on; r += lip * 15; g += lip * 16; b += lip * 13;
+  const line = sm(4.5, 3, Math.abs(y - top - 3)) * (0.5 + 0.5 * sm(0.32, 0.4, flake)); r += (44 - r) * line * 0.75; g += (27 - g) * line * 0.75; b += (22 - b) * line * 0.75;
+  for (const jx of [W / 3, (2 * W) / 3]) { const d = Math.abs(x - jx + (noise(y * 0.04, jx) - 0.5) * 7), tar = sm(5.5, 3.6, d); r *= 1 - sm(16, 4, d) * 0.22; g *= 1 - sm(16, 4, d) * 0.22; b *= 1 - sm(16, 4, d) * 0.22; const q = 15 + noise(x * 0.3, y * 0.2) * 9; r += (q - r) * tar; g += (q - g) * tar; b += (q * 0.98 - b) * tar; }
+  const crack = sm(0.009, 0, Math.abs(fbm(x * 0.006 + 21, y * 0.004 + 2) - 0.5)) * sm(0.6, 0.72, noise(x * 0.007 + 4, y * 0.006 + 9)) * (1 - inside); r *= 1 - crack * 0.6; g *= 1 - crack * 0.6; b *= 1 - crack * 0.6;
+  const v = 1 - 0.36 * sm(0.5, 1, Math.hypot(x / W - 0.5, (y / H - 0.3) * 0.8) * 1.7); o[0] = r * v; o[1] = g * v; o[2] = b * v;
+};
+/** Ziemia obiecana: plandeka bilbordu. Fałdy ciągną się od oczek, dołem idzie brud, a róg oddarł wiatr. */
+export const banner: Px = (x, y, o) => {
+  const [W, H] = WALL; let fold = 0; for (const [ex, ey] of [[0, 0], [W * 0.33, -8], [W * 0.67, -8], [W, 0], [0, H]]) { const dx = x - ex, dy = y - ey, d = Math.hypot(dx, dy) + 14; fold += Math.sin(Math.atan2(dy, dx) * 17 + noise(d * 0.012, ex * 0.01 + ey) * 5) * Math.exp(-d * 0.0062); }
+  const soft = fbm(x * 0.004 + 2, y * 0.006), crease = Math.max(...[0.25, 0.5, 0.75].map(q => sm(2.4, 0, Math.abs(x - W * q + (noise(y * 0.02, q * 40) - 0.5) * 3))), sm(2.4, 0, Math.abs(y - H * 0.5 + (noise(x * 0.02, 3) - 0.5) * 3))) * (0.4 + 0.6 * noise(x * 0.03, y * 0.03)), weave = (noise(x * 1.7, y * 0.4) + noise(x * 0.4, y * 1.7)) * 3, drip = sm(0.5, 0.85, noise(x * 0.07, y * 0.006 + 60)) * sm(H * 0.2, H, y), dirt = sm(H * 0.55, H, y + (fbm(x * 0.02, 4) - 0.5) * 180);
+  let k = 116 + fold * 17 + soft * 24 + weave - crease * 12 - drip * 16; k *= 1 - 0.5 * dirt; k *= 0.9 + 0.22 * Math.exp(-((x / W - 0.5) ** 2) * 5) * sm(H * 0.8, 0, y);
+  const T = W * 0.982 + H * 0.93 + (fbm(x * 0.018, y * 0.018 + 70) - 0.5) * 120 + (noise(x * 0.12, y * 0.12) - 0.5) * 9, d = T - (x + y), hole = sm(0, -1.5, d), curl = sm(26, 3, d) * sm(-1, 2, d); k += curl * 34 - sm(60, 26, d) * sm(20, 30, d) * 26;
+  const e = Math.min(x, y, W - x, H - y), hem = sm(13, 11.5, e) * sm(10, 11.5, e); k *= 1 - hem * 0.25; o[0] = k * (0.95 + dirt * 0.07); o[1] = k * 1.0; o[2] = k * (1.0 - dirt * 0.12); o[3] = 1 - hole;
+};
+/** Emaliowana tabliczka: granatowa obwódka, odpryski z rdzą przy śrubach. */
+export const enamel = () => { const w = 260, h = 64; return bake(w, h, 1.5, (x, y, o) => {
+  const e = edge(x, y, w, h), cx = Math.min(x, w - x), cy = Math.min(y, h - y), corner = Math.max(0, 9 - cx) ** 2 + Math.max(0, 9 - cy) ** 2, d = Math.min(e, 9 - Math.sqrt(corner)), sc = Math.hypot(cx - 14, cy - 14), chip = fbm(x * 0.09 + 5, y * 0.1) * 0.62 + sm(15, 3, sc) * 0.36 + sm(6, 0, e) * 0.24, bare = sm(0.68, 0.7, chip), rust = sm(0.6, 0.7, chip), gloss = sm(9, 2, e) * (y < h / 2 ? 13 : -15), rim = sm(4.2, 5, e) * sm(8.2, 7.4, e), base = 148 + fbm(x * 0.02, y * 0.03) * 16 + gloss;
+  let r = base * 1.02, g = base * 1.0, b = base * 0.9; r += (39 - r) * rim * 0.86; g += (48 - g) * rim * 0.86; b += (66 - b) * rim * 0.86; r += (104 - r) * rust * 0.5; g += (66 - g) * rust * 0.55; b += (44 - b) * rust * 0.55; const q = noise(x * 0.5, y * 0.5); r += (36 + q * 16 - r) * bare; g += (25 + q * 9 - g) * bare; b += (20 + q * 6 - b) * bare; const screw = sm(3.6, 2.8, sc), sl = Math.abs((cx - 14) * 0.8 + (cy - 14) * 0.6) < 0.7 ? -34 : 0; r += (74 + sl - r) * screw; g += (72 + sl - g) * screw; b += (66 + sl - b) * screw; o[0] = r; o[1] = g; o[2] = b; o[3] = sm(0.1, 1.2, d);
+}); };
+/** Folia z reklamy: zimna biel, zagięty róg, pęcherze powietrza. */
+export const foil = () => { const w = 260, h = 64; return bake(w, h, 1.5, (x, y, o) => { const e = edge(x, y, w, h), cut = x + (h - y) - 17, d = Math.min(e, cut * 0.7), k = 150 + fbm(x * 0.012, y * 0.02) * 20 + noise(x * 0.9, y * 0.9) * 3 + sm(3, 0.8, e) * 14 - sm(0, 1, y / h) * 14, fold = sm(17, 15, cut) * sm(-1, 1, cut); o[0] = k * 0.97 - fold * 34; o[1] = k - fold * 32; o[2] = k * 0.99 - fold * 28; o[3] = sm(0.1, 1.1, d); }); };
+/** Blacha domofonu: szczotkowana stal, cztery śruby. */
+export const steel = () => { const w = 240, h = 110; return bake(w, h, 1.4, (x, y, o) => { const e = edge(x, y, w, h), cx = Math.min(x, w - x), cy = Math.min(y, h - y), sc = Math.hypot(cx - 11, cy - 11), screw = sm(4.4, 3.6, sc), k = 43 + noise(x * 0.03, y * 1.4) * 10 + fbm(x * 0.012, y * 0.03 + 8) * 14 + sm(3.4, 1.4, e) * (y < h / 2 ? 34 : -20) - sm(0.62, 0.76, fbm(x * 0.04, y * 0.05 + 3)) * 9 + screw * (22 - (cx + cy - 22) * 3) - (screw && Math.abs(cx - cy) < 0.8 ? 40 : 0); o[0] = k * 1.02; o[1] = k; o[2] = k * 0.96; o[3] = sm(0.1, 1.2, e); }); };
+/** Gonty daszku nad tablicą: rzędy zachodzą na siebie, dołem wystrzępione. */
+export const shingles = () => bake(512, 46, 1.5, (x, y, o) => { const row = Math.floor(y / 15), v = y - row * 15, off = (row % 2) * 16, n = Math.floor((x + off) / 32), u = x + off - n * 32, id = noise(((n % 16) + 16) % 16 + 0.5, row * 3.7 + 0.5), k = (25 + id * 20 + noise(u * 0.4 + id * 40, y * 0.05) * 12) * (0.45 + 0.55 * sm(0, 6, v)) * (0.35 + 0.65 * sm(0, 1.8, Math.min(u, 32 - u))), low = 43 + noise(((x / 512) * 64), 9, 64) * 5 - id * 3; o[0] = k * 1.1; o[1] = k * 0.98; o[2] = k * 0.82; o[3] = sm(low + 1, low - 1, y); });
+
 const url = (cv: HTMLCanvasElement) => `url(${cv.toDataURL('image/webp', 0.92)})`;
 /** Obrazy, z których korzysta też nakładka rysowana na płótnie. */
 export const stamps: { scrap?: HTMLCanvasElement; cry?: HTMLCanvasElement; seal?: HTMLCanvasElement } = {};
@@ -71,6 +123,8 @@ export async function texture() {
   const seal = (stamps.seal = wax(64, 64, 5, [188, 124, 48], 1)); void seal; add(`.sealed{background-image:${url(wax(56, 56, 8, [118, 28, 36], 1))}}`);
   const scrap = (stamps.scrap = paper(260, 60, 11, 1.5, 2)); stamps.cry = tint(scrap, '#7c1220'); add(`.scrap{border-image-source:${url(scrap)}}`); await rest();
   add(`.shelf{background-image:${url(wood())}}`); await rest(); const t = [1, 2, 3].map(i => url(tin(i))); add(`.tin{border-image-source:${t[0]}}.tin:nth-child(3n+2){border-image-source:${t[1]}}.tin:nth-child(3n){border-image-source:${t[2]}}`); await rest();
-  add(`.paper{border-image-source:${url(paper(440, 400, 22, 1, 6))}}`);
+  add(`.paper{border-image-source:${url(paper(440, 400, 22, 1, 6))}}`); await rest();
+  add(`.enamel{border-image-source:${url(enamel())}}`); add(`.foil{border-image-source:${url(foil())}}`); await rest(); add(`.plyta .status,.opened.plyta{border-image-source:${url(steel())}}`); add(`.wies .lights{background-image:${url(shingles())}}`);
+  for (const [id, f] of [['wies', boards], ['plyta', concrete], ['ziemia', banner]] as const) { await rest(); add(`.wall.${id}{background-image:${url(await bakeSlow(...WALL, 0.8, f))}}`); }
 }
-function tint(src: HTMLCanvasElement, color: string) { const cv = document.createElement('canvas'), c = cv.getContext('2d')!; cv.width = src.width; cv.height = src.height; c.drawImage(src, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.45; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(src, 0, 0); return cv; }
+function tint(src: HTMLCanvasElement, color: string) { const cv = document.createElement('canvas'), c = plain(cv); cv.width = src.width; cv.height = src.height; c.drawImage(src, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.45; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(src, 0, 0); return cv; }

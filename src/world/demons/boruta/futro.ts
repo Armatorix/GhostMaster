@@ -1,0 +1,44 @@
+import { BufferAttribute, BufferGeometry, DoubleSide, SkinnedMesh, Vector3, type IUniform } from 'three';
+import { mat } from '../../cell.ts';
+import type { DemonRig } from '../base.ts';
+import { lin, smooth } from '../plachta.ts';
+import { wciag } from './tkanina.ts';
+
+/** Kępa: wygięty pasek z narysowanymi pasmami. Kilkaset takich na bryle z rzeźby daje gęste futro bez bajta w modelu. */
+interface Runo { piece: string; n: number; /** Szansa na kępę w punkcie p. */ where: (p: Vector3) => number; len: (p: Vector3) => number; wide: number; /** 0 = na sztorc, 1 = przylega. */ lay: number; droop: number; flow: (p: Vector3) => [number, number, number]; col: string; tip: string; flap?: number }
+const h = (x: number, y: number, z: number) => { const v = Math.sin(x * 12.99 + y * 78.23 + z * 37.72) * 43758.55; return v - Math.floor(v); }, lat = (x: number, y: number, z: number) => { const f = [x, y, z].map(Math.floor), t = [x - f[0], y - f[1], z - f[2]].map(q => q * q * (3 - 2 * q)); let s = 0; for (let i = 0; i < 8; i++) { const a = i & 1, b = (i >> 1) & 1, c = i >> 2; s += h(f[0] + a, f[1] + b, f[2] + c) * (a ? t[0] : 1 - t[0]) * (b ? t[1] : 1 - t[1]) * (c ? t[2] : 1 - t[2]); } return s; };
+/** Wyleniałe miejsca: tam futra prawie nie ma. */
+const mole = (p: Vector3) => 0.1 + 0.9 * smooth(0.64, 0.54, lat(p.x * 7.5 + 2, p.y * 7.5, p.z * 7.5));
+const RUNA: Runo[] = [
+  { piece: 'kolnierz', n: 580, where: mole, len: p => 0.105 + 0.07 * lat(p.x * 12, p.y * 12, p.z * 12), wide: 0.082, lay: 0.6, droop: 0.4, flow: p => [p.x * 1.6, -0.75, p.z * 1.1 + 0.05], col: '#1f1813', tip: '#8d7d68', flap: 0.3 },
+  { piece: '_otok', n: 400, where: p => (p.y > 2.27 ? 1 : 0), len: () => 0.08, wide: 0.066, lay: 0.62, droop: 0.2, flow: p => [p.x * 0.6 + 0.05, p.y > 2.36 ? 0.25 : -0.4, p.z * 0.6], col: '#2c221b', tip: '#a8967c', flap: 0.12 },
+  { piece: 'nogi', n: 250, where: p => (p.y > 0.09 && p.y < 0.75 ? 0.35 + 0.65 * smooth(0.36, 0.14, p.y) : 0), len: p => 0.085 + 0.07 * smooth(0.3, 0.1, p.y), wide: 0.055, lay: 0.85, droop: 0.35, flow: p => [(Math.abs(p.x) - 0.21) * Math.sign(p.x) * 3, -1, p.z], col: '#120d0b', tip: '#57493c', flap: 0.12 },
+  { piece: '_wasy', n: 190, where: () => 1, len: p => (p.y > 2.225 && p.z > 0.2 ? 0.05 : 0.07), wide: 0.026, lay: 0.93, droop: 0, flow: p => (p.y > 2.225 && p.z > 0.2 ? [p.x, Math.abs(p.x) * 1.2, 0.05] : Math.abs(p.x) < 0.17 ? [Math.sign(p.x), 4 * (Math.abs(p.x) - 0.09), -0.3] : [(p.y - 2.19) * -Math.sign(p.x) * 1, (Math.abs(p.x) - 0.235) * 1, 0]), col: '#120e10', tip: '#746c66', flap: 0.06 },
+  { piece: '_broda', n: 170, where: p => (p.y < 1.96 ? 1 : 0.2), len: () => 0.11, wide: 0.03, lay: 0.93, droop: 0.2, flow: p => [p.x * 2.2 * smooth(1.82, 1.68, p.y), -1, 0.1], col: '#120e10', tip: '#8a837c', flap: 0.25 },
+  { piece: 'glowa', n: 70, where: p => (Math.abs(p.x) > 0.088 && p.y < 2.1 && p.y > 1.94 && p.z > 0.02 && p.z < 0.15 ? 1 : 0), len: () => 0.09, wide: 0.034, lay: 0.85, droop: 0.3, flow: p => [p.x * 1.5, -1, 0.3], col: '#120e10', tip: '#7a726a', flap: 0.12 },
+  { piece: 'czaszka', n: 60, where: p => (p.y > 2.34 && Math.hypot(p.x, p.z - 0.03) < 0.08 ? 1 : 0), len: () => 0.2, wide: 0.04, lay: 0.55, droop: 0.55, flow: p => [p.x + 0.05, 0.4, -0.12], col: '#120e10', tip: '#5a524e', flap: 0.3 },
+];
+export function futro(d: DemonRig): SkinnedMesh {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], pc: number[] = [], fl: number[] = [], bi: number[] = [], bw: number[] = [], ix: number[] = [], A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3(), N = new Vector3(), F = new Vector3(), S = new Vector3(), G = new Vector3(), Q = new Vector3(); let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const r of RUNA) {
+    const m = d.built.meshes.find(q => q.name === r.piece); if (!m) continue; const g = m.geometry, p = g.getAttribute('position'), n = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), idx = g.index!, tri = idx.count / 3, sum = new Float32Array(tri); let all = 0;
+    for (let i = 0; i < tri; i++) { A.fromBufferAttribute(p, idx.getX(i * 3)); B.fromBufferAttribute(p, idx.getX(i * 3 + 1)); C.fromBufferAttribute(p, idx.getX(i * 3 + 2)); P.copy(A).add(B).add(C).multiplyScalar(1 / 3); sum[i] = all += B.sub(A).cross(C.sub(A)).length() * r.where(P); }
+    if (!all) continue; const NV = r.droop > 0.35 ? 3 : 2, c0 = lin(r.col), c1 = lin(r.tip);
+    for (let q = 0; q < r.n; q++) {
+      const at = rnd() * all; let lo = 0, hi = tri - 1; while (lo < hi) { const k = (lo + hi) >> 1; if (sum[k] < at) lo = k + 1; else hi = k; } const i0 = idx.getX(lo * 3), i1 = idx.getX(lo * 3 + 1), i2 = idx.getX(lo * 3 + 2); let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
+      P.set(0, 0, 0).addScaledVector(A.fromBufferAttribute(p, i0), w).addScaledVector(B.fromBufferAttribute(p, i1), u).addScaledVector(C.fromBufferAttribute(p, i2), v); N.set(0, 0, 0).addScaledVector(A.fromBufferAttribute(n, i0), w).addScaledVector(B.fromBufferAttribute(n, i1), u).addScaledVector(C.fromBufferAttribute(n, i2), v).normalize();
+      F.set(...r.flow(P)); F.addScaledVector(N, -F.dot(N)).normalize().addScaledVector(S.crossVectors(N, F), (rnd() - 0.5) * 0.9).normalize(); G.copy(F).multiplyScalar(r.lay).addScaledVector(N, 1 - r.lay + 0.12 * rnd()).normalize(); S.crossVectors(N, G).normalize();
+      const L = r.len(P) * (0.7 + 0.6 * rnd()), W = r.wide * (0.75 + 0.5 * rnd()), o = pos.length / 3, sd = rnd() * 40, tone = 0.7 + 0.6 * rnd(), near = w > u && w > v ? i0 : u > v ? i1 : i2;
+      for (let j = 0; j <= NV; j++) { const t = j / NV; for (const e of [-0.5, 0.5]) { Q.copy(P).addScaledVector(N, -0.006).addScaledVector(G, L * t).addScaledVector(S, e * W * (1 - 0.25 * t)).addScaledVector(N, -0.12 * L * t * t * (1 - r.lay) + 0.12 * W * (1 - 4 * e * e)); Q.y -= r.droop * L * t * t * 0.6; pos.push(Q.x, Q.y, Q.z); A.copy(N).addScaledVector(S, e * 1.1).addScaledVector(G, 0.25 * t).normalize(); nor.push(A.x, A.y, A.z); uv.push(e + 0.5, t); for (let k = 0; k < 3; k++) col.push((c0[k] + (c1[k] - c0[k]) * t * t) * tone); pc.push(sd); fl.push((r.flap ?? 0) * t * t); for (let k = 0; k < 4; k++) { bi.push(si.getComponent(near, k)); bw.push(sw.getComponent(near, k)); } } if (j < NV) { const a = o + j * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+    }
+  }
+  const g = new BufferGeometry(), put = (k: string, a: number[], s: number) => g.setAttribute(k, new BufferAttribute(new Float32Array(a), s)); put('position', pos, 3); put('normal', nor, 3); put('uv', uv, 2); put('color', col, 3); put('piece', pc, 1); put('flap', fl, 1); put('skinWeight', bw, 4); put('aux', pc.flatMap(() => [1, 0, 0.25, 0]), 4); g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(bi), 4)); g.setIndex(ix);
+  const PARS = 'uniform vec3 sFlux, sFlux2; uniform float sShow, sPower, sBody, sSeed; varying vec3 vBp; varying vec2 vSu; varying float vPc;';
+  const m = mat(d.cell, { sculpted: true, vertexColors: true, grime: 0.05, extra: { key: 'boruta:futro', uniforms: d.g as unknown as Record<string, IUniform>, vertPars: PARS + ' attribute float piece;', fragPars: PARS + 'float b_h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }',
+    vert: 'vBp = position; vSu = uv; vPc = piece; transformed += flap*.07*(vec3(l_noise(position*4. + vec3(lTime*.9, 0., piece)), l_noise(position*4. + vec3(7., lTime*.7, piece)), l_noise(position*4. + vec3(3., piece, lTime*.8))) - .5)*(1. + 2.*sPower);',
+    // pasma: każde ma swoją długość, przesunięcie i odcień, a ku końcowi zbiegają się w kosmyki
+    fragColor: /* glsl */`{ float x = vSu.x, v = vSu.y; float cl = floor(x*3.), cx = (fract(x*3.) - .5); x = (cl + .5 + cx*mix(1., .5 + .6*cx*cx, v))/3. + (x - (cl + .5 + cx)/3.); float n = 11., s = x*n + .8*sin(v*2.6 + vPc), id = floor(s), f = abs(fract(s) - .5); float r = b_h(vec2(id, vPc)), L = .5 + .5*r - .35*pow(abs(cx)*2., 2.); float w = mix(.52, .06, smoothstep(.0, 1., v/L)); float far = smoothstep(.25, .8, fwidth(s)); float a = v > L ? 0. : mix(smoothstep(w, w - .16, f), .8*(1. - .75*v/L), far); a *= smoothstep(.5, .42, abs(vSu.x - .5)); if (sShow < .995 && l_fbm(vBp*vec3(6.4,2.7,6.4) + sSeed)*.8 + .09 - (sShow*1.14 - .1) > 0.) discard; diffuseColor.a = a; if (a < .12) discard; diffuseColor.rgb *= (.45 + 1.1*r)*(.35 + .85*v)*mix(1., .7, f*2.); }`,
+    fragEmit: 'float l_f = pow(1. - clamp(abs(dot(normalize(vViewPosition), normal)), 0., 1.), 2.2); totalEmissiveRadiance += sFlux*l_f*vSu.y*(.02 + .22*sPower);' } });
+  m.alphaToCoverage = true; m.side = DoubleSide; wciag(m); const mesh = new SkinnedMesh(g, m); mesh.name = 'futro'; mesh.bind(d.rig.skeleton, d.built.obj.matrixWorld); mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; d.built.obj.add(mesh); return mesh;
+}

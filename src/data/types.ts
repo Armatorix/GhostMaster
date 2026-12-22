@@ -1,3 +1,5 @@
+import type { Txt } from '../i18n.ts';
+
 /** Rodzaj siedliska: czego demon może się uczepić. */
 export type AnchorType = 'woda' | 'ogien' | 'szklo' | 'prad' | 'graty' | 'sen' | 'prog' | 'ziemia';
 
@@ -19,16 +21,21 @@ export type Effect =
   | 'push'    // wypycha ludzi do innych pokoi
   | 'lock'    // zatrzaskuje drzwi
   | 'reveal'  // ujawnia fobie
-  | 'swap';   // zamienia dwie osoby miejscami
+  | 'swap'    // zamienia dwie osoby miejscami
+  | 'chill'   // przez effectTime nikt w zasięgu się nie uspokaja
+  | 'stone'   // jedna osoba kamienieje i mocniej odczuwa inne moce
+  | 'mark'    // przez effectTime jedna osoba boi się o połowę mocniej
+  | 'stray';  // każdy biegnie do przypadkowego pokoju
 
 export type DemonId =
   | 'bebok' | 'utopiec' | 'ognik' | 'klobuk' | 'zmora'
-  | 'mamuna' | 'skarbnik' | 'planetnik' | 'strzyga';
+  | 'mamuna' | 'skarbnik' | 'planetnik' | 'strzyga'
+  | 'marzanna' | 'bazyliszek' | 'boruta' | 'leszy';
 
 export interface PowerDef {
   id: string;
-  name: string;
-  desc: string;
+  name: Txt;
+  desc: Txt;
   /** 1 = szmer (buduje niepokój), 2 = zjawa, 3 = koszmar (zbiera strach). */
   tier: 1 | 2 | 3;
   cost: number;
@@ -39,6 +46,8 @@ export interface PowerDef {
   scope: Scope;
   effect?: Effect;
   effectTime?: number;
+  /** Przy 'hold': ludzie stoją w miejscu, zamiast chodzić po pokoju i szukać. */
+  still?: true;
   fx: FxId;
 }
 
@@ -47,13 +56,15 @@ export type FxId =
   | 'flicker' | 'wisp' | 'spark' | 'blackout' | 'scratch' | 'plates' | 'shift' | 'feathers'
   | 'heavy' | 'dream' | 'face' | 'nightmare' | 'voice' | 'lullaby' | 'swap' | 'shriek'
   | 'knock' | 'slam' | 'cold' | 'quake' | 'draft' | 'thunder' | 'fog' | 'storm'
-  | 'wings' | 'screech' | 'shadow' | 'soul';
+  | 'wings' | 'screech' | 'shadow' | 'soul'
+  | 'frost' | 'straw' | 'icehole' | 'pyre' | 'hiss' | 'gaze' | 'stone' | 'basilisk'
+  | 'coins' | 'pact' | 'veto' | 'raid' | 'rustle' | 'roots' | 'astray' | 'forest';
 
 export interface DemonDef {
   id: DemonId;
-  name: string;
-  title: string;
-  lore: string;
+  name: Txt;
+  title: Txt;
+  lore: Txt;
   anchors: AnchorType[];
   color: string;
   powers: [PowerDef, PowerDef, PowerDef, PowerDef];
@@ -68,16 +79,21 @@ export type PropKind =
   | 'lozko' | 'kanapa' | 'lezanka'
   | 'drzwi' | 'winda'
   | 'donica' | 'klepisko' | 'worki'
-  | 'obraz' | 'krzeslo' | 'tort' | 'makieta';
+  | 'obraz' | 'krzeslo' | 'tort' | 'makieta'
+  | 'oltarzyk' | 'konfesjonal' | 'dzwon' | 'bimbrownia' | 'syrena' | 'woz' | 'portret' | 'husaria' | 'wieniec' | 'kredens' | 'trumna' | 'fisharmonia'
+  | 'mebloscianka' | 'pralka' | 'okienko' | 'numerki' | 'kartoteka' | 'tablica' | 'lawka' | 'wozek' | 'lancuchy' | 'szola' | 'sloiki' | 'wersalka'
+  | 'frytownica' | 'lada' | 'parawan' | 'flaming' | 'paleta' | 'widlak' | 'skrytki' | 'kamera' | 'kula' | 'toaletka' | 'tron' | 'krata' | 'monitory' | 'grill';
 
-export interface PropDef { kind: PropKind; x: number; label?: string }
+export interface PropDef { kind: PropKind; x: number; label?: Txt }
 
-export type Wall = 'buraczek' | 'szafran' | 'chaber' | 'zielen' | 'sliwka' | 'mleko' | 'glina' | 'mur' | 'mieta' | 'roz';
-export type Pattern = 'tulipan' | 'gwiazda' | 'zygzak' | 'kropki' | 'pasiak' | 'cegla' | 'deski' | 'listek' | 'kafle' | 'brak';
+export type Wall = 'buraczek' | 'szafran' | 'chaber' | 'zielen' | 'sliwka' | 'mleko' | 'glina' | 'mur' | 'mieta' | 'roz'
+  | 'seledyn' | 'orzech' | 'bahama' | 'popiel' | 'wegiel';
+export type Pattern = 'tulipan' | 'gwiazda' | 'zygzak' | 'kropki' | 'pasiak' | 'cegla' | 'deski' | 'listek' | 'kafle' | 'brak'
+  | 'boazeria' | 'wycinanka' | 'lowicz' | 'blacha' | 'kamien' | 'wegiel' | 'panele';
 
 export interface RoomDef {
   id: string;
-  name: string;
+  name: Txt;
   floor: number;
   x: number;
   w: number;
@@ -103,8 +119,8 @@ export interface Look {
 
 export interface PersonDef {
   id: string;
-  name: string;
-  bio: string;
+  name: Txt;
+  bio: Txt;
   nerve: number;
   traits: TraitId[];
   phobias: Tag[];
@@ -113,14 +129,15 @@ export interface PersonDef {
   look: Look;
 }
 
-export type RoofKind = 'strzecha' | 'dachowka' | 'mansarda' | 'mlyn' | 'willa' | 'plaski';
+export type RoofKind = 'strzecha' | 'dachowka' | 'mansarda' | 'mlyn' | 'willa' | 'plaski'
+  /** Dach opisany w pliku lokacji (src/world/house/places). */ | 'wlasny';
 
 export interface LevelDef {
   id: string;
-  name: string;
-  place: string;
-  brief: string[];
-  outro: string;
+  name: Txt;
+  place: Txt;
+  brief: Txt[];
+  outro: Txt;
   /** Indeks kondygnacji na poziomie gruntu. */
   ground: number;
   floors: number;
@@ -128,7 +145,8 @@ export interface LevelDef {
   stairs: StairDef[];
   exits: ('L' | 'R')[];
   people: PersonDef[];
-  seal: { room: string; x: number; demon: DemonId; need: number; hint: string };
+  /** Talizman. Zwykle więzi demona. Bez demona po pęknięciu oddaje zapas grozy, a `broke` i `held` mówią, co to było. */
+  seal: { room: string; x: number; demon?: DemonId; need: number; hint: Txt; /** Dymek po pęknięciu. */ broke?: Txt; /** Ekran wyniku, gdy został cały. */ held?: Txt };
   reward?: DemonId;
   slots: number;
   /** Długość nocy w sekundach (przy prędkości 1x). */
@@ -141,3 +159,7 @@ export interface LevelDef {
   roof: RoofKind;
   facade: string;
 }
+
+export type ChapterId = 'wies' | 'plyta' | 'ziemia';
+/** Rozdział: sześć map ze wspólnym tematem. */
+export interface ChapterDef { id: ChapterId; name: Txt; /** Jedno zdanie pod tytułem. */ motto: Txt; levels: LevelDef[] }

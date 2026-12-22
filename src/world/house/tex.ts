@@ -1,46 +1,21 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type IUniform } from 'three';
 import { seeded } from '../units.ts';
+import { N, TAU, blots, brick, cracks, dot, field, at, ink, leafP, motif, paper, slab, wood, wrap, type C2, type Recipe } from './pedzle.ts';
+import { WZORY, type Wzor } from './wzory.ts';
+import { maluj, rozmiar, type Napis } from '../napis.ts';
 
 /**
  * Faktury domu malowane na canvasie. Każda to kafel 512×512: rgb = barwa (143 = neutralna, mnoży się przez barwę wierzchołka), a = wysokość.
  * Wszystkie trafiają do jednej tablicy tekstur, więc cały pokój rysuje się jednym wywołaniem.
  */
 export type Layer = 'tynk' | 'cegla' | 'kamien' | 'pustak' | 'beton' | 'drewno' | 'deski' | 'czolo' | 'kafelki' | 'posadzka' | 'parkiet' | 'klepisko' | 'lino' | 'bruk' | 'ziemia' | 'sciolka' | 'strzecha' | 'dachowka' | 'blacha' | 'kora' | 'sloma'
-  | 'tulipan' | 'gwiazda' | 'zygzak' | 'kropki' | 'pasiak' | 'listek' | 'obrazki' | 'okna' | 'napisy';
-type C2 = CanvasRenderingContext2D;
-interface Sheet { c: C2; h: C2; r: () => number; /** Barwa w skali 0..255. */ g: (v: number, a?: number, warm?: number) => string }
-/** Drobne ziarno barwy i wysokości dodawane na końcu. */
-interface Recipe { paint: (s: Sheet) => void; grain?: number; bump?: number; /** Własna barwa piksela przed malowaniem. */ px?: (x: number, y: number) => [number, number, number, number] }
-const N = 512, M = N - 1, TAU = Math.PI * 2;
+  | 'tulipan' | 'gwiazda' | 'zygzak' | 'kropki' | 'pasiak' | 'listek' | 'obrazki' | 'okna' | 'napisy' | Wzor | Szyld;
+/** Karty z tabliczkami jednej lokacji, malowane razem z resztą faktur domu. */
+export type Szyld = `szyld${number}`;
+const szyld = (l: Layer): l is Szyld => l.startsWith('szyld');
 
-// ------------------------------------------------------------------ wspólny szum (kafelkuje się)
-let F: Float32Array | null = null;
-function field() {
-  if (F) return F; const f = (F = new Float32Array(N * N)), r = seeded(77); let amp = 0.5;
-  for (let n = 8; n <= 256; n *= 2, amp *= 0.55) { const g = Float32Array.from({ length: n * n }, r), k = n / N; for (let y = 0; y < N; y++) { const gy = y * k, y0 = gy | 0, fy = gy - y0, sy = fy * fy * (3 - 2 * fy), a = y0 * n, b = ((y0 + 1) % n) * n; for (let x = 0; x < N; x++) { const gx = x * k, x0 = gx | 0, fx = gx - x0, sx = fx * fx * (3 - 2 * fx), x1 = (x0 + 1) % n, p = g[a + x0], q = g[a + x1], u = g[b + x0], v = g[b + x1]; f[y * N + x] += amp * (p + (q - p) * sx + (u + (v - u) * sx - p - (q - p) * sx) * sy); } } }
-  let lo = 9, hi = -9; for (const v of f) { if (v < lo) lo = v; if (v > hi) hi = v; } for (let i = 0; i < f.length; i++) f[i] = (f[i] - lo) / (hi - lo); return f;
-}
-const at = (x: number, y: number) => F![((y | 0) & M) * N + ((x | 0) & M)];
-
-// ------------------------------------------------------------------ pędzle
-/** Rysuje kształt także po drugiej stronie krawędzi, żeby kafel się nie urywał. */
-const wrap = (c: C2, x: number, y: number, r: number, f: () => void) => { for (const dx of [0, x < r ? N : x > N - r ? -N : 9e9]) for (const dy of [0, y < r ? N : y > N - r ? -N : 9e9]) if (dx < 1e9 && dy < 1e9) { c.save(); c.translate(x + dx, y + dy); f(); c.restore(); } };
-const blots = (s: Sheet, n: number, lo: number, hi: number, r0: number, r1: number, a: number, warm = 0) => { for (let i = 0; i < n; i++) { const x = s.r() * N, y = s.r() * N, r = r0 + s.r() * (r1 - r0), v = lo + s.r() * (hi - lo); wrap(s.c, x, y, r, () => { const g = s.c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, s.g(v, a, warm)); g.addColorStop(1, s.g(v, 0, warm)); s.c.fillStyle = g; s.c.fillRect(-r, -r, r * 2, r * 2); }); } };
-/** Pęknięcia: ciemna kreska w barwie i rowek w wysokości. */
-const cracks = (s: Sheet, n: number, len: number, dark = 60, w = 1.4) => { for (let i = 0; i < n; i++) { let x = s.r() * N, y = s.r() * N, a = s.r() * TAU; const pts: [number, number][] = [[x, y]]; for (let k = 0; k < len; k++) { a += (s.r() - 0.5) * 1.3; x += Math.cos(a) * 9; y += Math.sin(a) * 9; pts.push([x, y]); } for (const [c, st, lw] of [[s.c, s.g(dark, 0.75), w], [s.h, 'rgba(0,0,0,.8)', w * 1.5]] as const) for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { c.strokeStyle = st; c.lineWidth = lw; c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0] + ox, p[1] + oy) : c.moveTo(p[0] + ox, p[1] + oy))); c.stroke(); } } };
-const slab = (c: C2, x: number, y: number, w: number, h: number, r: number, st: string) => { c.fillStyle = st; for (const ox of [0, x + w > N ? -N : 9e9]) for (const oy of [0, y + h > N ? -N : 9e9]) if (ox < 1e9 && oy < 1e9) { c.beginPath(); c.roundRect(x + ox, y + oy, w, h, r); c.fill(); } };
-const brick = (s: Sheet, cols: number, rows: number, gap: number, shade: () => string, base: string, chip = 0.12) => { const w = N / cols, h = N / rows; s.c.fillStyle = base; s.c.fillRect(0, 0, N, N); s.h.fillStyle = '#222'; s.h.fillRect(0, 0, N, N); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * w + (j % 2 ? w / 2 : 0), y = j * h, d = s.r(), low = d < chip; slab(s.c, x + gap / 2, y + gap / 2, w - gap, h - gap, 3, shade()); slab(s.h, x + gap / 2, y + gap / 2, w - gap, h - gap, 4, low ? '#555' : `rgb(${150 + d * 70},0,0)`); } };
-/** Słoje: niska częstotliwość wzdłuż x, wysoka w poprzek. */
-const wood = (x: number, y: number, k = 0): number => { const w = at(x * 0.25 + 90 + k * 37, y * 0.5 + k * 91) - 0.5, a = at(x * 0.05 + k * 57, y + w * 46 + k * 13), b = at(x * 0.12 + 300, y * 3.1 + w * 90); return a * 0.7 + b * 0.3; };
-const dot = (c: C2, x: number, y: number, r: number) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
-/** Motyw tapety powtórzony z przesunięciem co drugi rząd. */
-const motif = (s: Sheet, nx: number, ny: number, f: (c: C2, i: number, j: number) => void) => { const w = N / nx, h = N / ny; for (const c of [s.c, s.h]) for (let j = -1; j <= ny; j++) for (let i = -1; i <= nx; i++) { c.save(); c.translate((i + (((j % 2) + 2) % 2 ? 1 : 0.5)) * w, (j + 0.5) * h); f(c, i, j); c.restore(); } };
-const paper = (s: Sheet) => { s.h.fillStyle = '#808080'; s.h.fillRect(0, 0, N, N); blots(s, 26, 120, 165, 40, 120, 0.22); for (let i = 0; i < N; i += 2) { s.c.fillStyle = `rgba(0,0,0,${0.02 + s.r() * 0.05})`; s.c.fillRect(i, 0, 1, N); } };
-const leafP = (c: C2, x: number, y: number, len: number, wd: number, a: number) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.45, -wd, len, 0); c.quadraticCurveTo(len * 0.45, wd, 0, 0); c.fill(); c.restore(); };
-/** W warstwie wysokości ten sam motyw jest lekko wypukły. */
-const ink = (s: Sheet, c: C2, v: number, warm = 0, a = 1, up = 200) => (c === s.h ? `rgba(${up},0,0,${a})` : s.g(v, a, warm));
-
-const RECIPES: Record<Layer, Recipe> = {
+const RECIPES: Record<Exclude<Layer, Szyld>, Recipe> = {
+  ...WZORY,
   tynk: { grain: 0.2, bump: 0.5, px: (x, y) => { const v = 112 + at(x, y) * 62; return [v * 1.02, v, v * 0.95, 110 + at(x + 100, y + 60) * 90]; }, paint: s => { blots(s, 30, 70, 120, 20, 90, 0.25, 0.1); cracks(s, 11, 26, 52, 1.6); } },
   cegla: { grain: 0.34, bump: 0.45, paint: s => { brick(s, 4, 12, 7, () => { const v = 88 + s.r() * 56, q = s.r(); return `rgb(${v * 1.32},${v * (0.82 + q * 0.12)},${v * (0.66 + q * 0.12)})`; }, 'rgb(120,112,100)', 0.18); blots(s, 26, 34, 80, 20, 90, 0.4); blots(s, 8, 190, 220, 14, 50, 0.3); } },
   kamien: { grain: 0.36, bump: 0.6, paint: s => { s.c.fillStyle = 'rgb(66,60,54)'; s.c.fillRect(0, 0, N, N); s.h.fillStyle = '#111'; s.h.fillRect(0, 0, N, N); const G = 6; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = ((i + 0.5 + (j % 2) * 0.5 + (s.r() - 0.5) * 0.3) * N) / G, y = ((j + 0.5 + (s.r() - 0.5) * 0.24) * N) / G, v = 92 + s.r() * 62, k = 0.42 + s.r() * 0.1, st = `rgb(${v},${v * 0.98},${v * 0.92})`, rr = Array.from({ length: 9 }, () => 0.86 + s.r() * 0.24); for (const [c, f] of [[s.c, st], [s.h, `rgb(${150 + s.r() * 90},0,0)`]] as const) wrap(c, x, y, 70, () => { c.fillStyle = f; c.beginPath(); rr.forEach((q, a) => { const t = (a / 9) * TAU, px = Math.cos(t) * q * k * (N / G) * 1.12, py = Math.sin(t) * q * k * (N / G) * 0.96; a ? c.lineTo(px, py) : c.moveTo(px, py); }); c.fill(); }); } blots(s, 22, 40, 70, 20, 80, 0.4); } },
@@ -89,14 +64,14 @@ const RECIPES: Record<Layer, Recipe> = {
 const cache = new Map<Layer, Uint8Array>();
 let hands: [C2, C2] | null = null;
 /** Maluje fakturę raz na całą grę. */
-function paint(l: Layer): Uint8Array {
+function paint(l: Exclude<Layer, Szyld>): Uint8Array {
   const old = cache.get(l); if (old) return old; field();
   if (!hands) hands = [0, 1].map(() => { const e = document.createElement('canvas'); e.width = e.height = N; return e.getContext('2d', { willReadFrequently: true })!; }) as [C2, C2];
   const [c, h] = hands, q = RECIPES[l], out = new Uint8Array(N * N * 4), r = seeded(l.length * 977 + l.charCodeAt(0) * 31 + l.charCodeAt(2)); for (const k of [c, h]) { k.globalAlpha = 1; k.setTransform(1, 0, 0, 1, 0, 0); }
   if (q.px) { const a = c.createImageData(N, N), b = h.createImageData(N, N); for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { const p = q.px(x, y); a.data[i] = p[0]; a.data[i + 1] = p[1]; a.data[i + 2] = p[2]; b.data[i] = p[3]; a.data[i + 3] = b.data[i + 3] = 255; } c.putImageData(a, 0, 0); h.putImageData(b, 0, 0); }
   else { c.fillStyle = 'rgb(143,143,143)'; c.fillRect(0, 0, N, N); h.fillStyle = '#808080'; h.fillRect(0, 0, N, N); }
   q.paint({ c, h, r, g: (v, a = 1, w = 0) => `rgba(${(v * (1 + w * 0.5)) | 0},${v | 0},${(v * (1 - w * 0.8)) | 0},${a})` });
-  const a = c.getImageData(0, 0, N, N).data, b = h.getImageData(0, 0, N, N).data, gr = q.grain ?? 0.2, bu = (q.bump ?? 0.3) * 70, f = F!; let s = 1234567;
+  const a = c.getImageData(0, 0, N, N).data, b = h.getImageData(0, 0, N, N).data, gr = q.grain ?? 0.2, bu = (q.bump ?? 0.3) * 70, f = field(); let s = 1234567;
   for (let i = 0, k = 0; i < out.length; i += 4, k++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const n = (s >>> 24) / 255 - 0.5, m = 1 + gr * (n * 0.7 + (f[k] - 0.5) * 0.9); out[i] = Math.min(255, a[i] * m); out[i + 1] = Math.min(255, a[i + 1] * m); out[i + 2] = Math.min(255, a[i + 2] * m); out[i + 3] = Math.max(0, Math.min(255, b[i] + n * bu * 0.6 + (f[k] - 0.5) * bu)); }
   if (l !== 'obrazki' && l !== 'okna' && l !== 'napisy') { const row = new Uint8Array(N * 4); for (let y = 0; y < N / 2; y++) { const p = y * N * 4, e = (N - 1 - y) * N * 4; row.set(out.subarray(p, p + N * 4)); out.copyWithin(p, e, e + N * 4); out.set(row, e); } } // v rośnie do góry; atlasy zostają jak na canvasie
   cache.set(l, out); return out;
@@ -105,7 +80,17 @@ function paint(l: Layer): Uint8Array {
 /** Zbiera faktury potrzebne jednemu domowi i oddaje jedną tablicę tekstur. */
 export class Papers {
   private list: Layer[] = []; private ix = new Map<Layer, number>(); /** Uniform wspólny dla wszystkich materiałów domu. */ readonly u: IUniform<DataArrayTexture | null> = { value: null };
+  private cards: { n: Napis; x: number; y: number; w: number; h: number }[][] = []; private pen = { x: 0, y: 0, row: 0 };
+  /** Rezerwuje miejsce na tabliczkę i oddaje fakturę z wycinkiem dla `BoxOpts.face` albo `quad`. */
+  napis(n: Napis): { t: Szyld; face: readonly [number, number, number, number] } {
+    const [w, h] = rozmiar(n), q = this.pen; if (!this.cards.length) this.cards.push([]); if (q.x + w > N) { q.x = 0; q.y += q.row; q.row = 0; } if (q.y + h > N) { this.cards.push([]); q.x = q.y = q.row = 0; }
+    this.cards[this.cards.length - 1].push({ n, x: q.x, y: q.y, w, h }); const { x, y } = q; q.x += w + 2; q.row = Math.max(q.row, h + 2); return { t: `szyld${this.cards.length - 1}`, face: [(x + 0.5) / N, (y + h - 0.5) / N, (x + w - 0.5) / N, (y + 0.5) / N] };
+  }
+  private karta(l: Szyld): Uint8Array {
+    const e = document.createElement('canvas'); e.width = e.height = N; const c = e.getContext('2d', { willReadFrequently: true })!; c.fillStyle = '#808080'; c.fillRect(0, 0, N, N); for (const k of this.cards[Number(l.slice(5))]) { c.save(); c.translate(k.x, k.y); maluj(c, k.w, k.h, k.n); c.restore(); }
+    const d = c.getImageData(0, 0, N, N).data, out = new Uint8Array(d.length), f = field(); for (let i = 0, k = 0; i < d.length; i += 4, k++) { const m = 1 + 0.16 * (f[k] - 0.5); out[i] = Math.min(255, d[i] * m); out[i + 1] = Math.min(255, d[i + 1] * m); out[i + 2] = Math.min(255, d[i + 2] * m); out[i + 3] = 128 + (f[k] - 0.5) * 12; } return out;
+  }
   id(l: Layer) { let i = this.ix.get(l); if (i === undefined) { i = this.list.length; this.ix.set(l, i); this.list.push(l); } return i; }
-  bake() { const d = new Uint8Array(N * N * 4 * Math.max(1, this.list.length)); this.list.forEach((l, i) => d.set(paint(l), i * N * N * 4)); const t = new DataArrayTexture(d, N, N, Math.max(1, this.list.length)); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; this.u.value = t; t.onUpdate = () => { t.image.data = null as unknown as Uint8Array<ArrayBuffer>; }; return t; }
+  bake() { const d = new Uint8Array(N * N * 4 * Math.max(1, this.list.length)); this.list.forEach((l, i) => d.set(szyld(l) ? this.karta(l) : paint(l), i * N * N * 4)); const t = new DataArrayTexture(d, N, N, Math.max(1, this.list.length)); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; this.u.value = t; t.onUpdate = () => { t.image.data = null as unknown as Uint8Array<ArrayBuffer>; }; return t; }
   dispose() { this.u.value?.dispose(); this.u.value = null; }
 }
